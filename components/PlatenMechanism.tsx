@@ -20,6 +20,7 @@ export function PlatenMechanism({
   listening,
   audioLevel,
   darkMode,
+  fullWidth = false,
   onToggleRibbon,
 }: {
   /** Normalized horizontal position [0..1] across the sheet width for the sighting guide. */
@@ -30,6 +31,7 @@ export function PlatenMechanism({
   listening: boolean;
   audioLevel: number;
   darkMode: boolean;
+  fullWidth?: boolean;
   onToggleRibbon: () => void;
 }) {
   const [kick, setKick] = useState(false);
@@ -89,8 +91,8 @@ export function PlatenMechanism({
       <div
         style={{
           position: 'relative',
-          height: 36,
-          borderRadius: '0 0 6px 6px',
+          height: fullWidth ? 32 : 36,
+          borderRadius: fullWidth ? 0 : '0 0 6px 6px',
           background: 'linear-gradient(180deg, #1b1918 0%, #2b2724 22%, #191716 58%, #0e0d0c 100%)',
           boxShadow:
             '0 12px 28px rgba(0,0,0,0.58), inset 0 1px 0 rgba(255,244,218,0.14), inset 0 -1px 0 rgba(0,0,0,0.8)',
@@ -104,8 +106,8 @@ export function PlatenMechanism({
           aria-hidden="true"
           style={{
             position: 'absolute',
-            left: 16,
-            right: 16,
+            left: fullWidth ? 0 : 16,
+            right: fullWidth ? 0 : 16,
             top: 0,
             height: 11,
             backgroundImage:
@@ -121,11 +123,17 @@ export function PlatenMechanism({
             aria-hidden="true"
             style={{
               position: 'absolute',
-              [side === -1 ? 'left' : 'right']: -20,
-              top: 4,
-              width: 22,
+              [side === -1 ? 'left' : 'right']: fullWidth ? 0 : -20,
+              top: fullWidth ? 5 : 4,
+              width: fullWidth ? 12 : 22,
               height: 22,
-              borderRadius: side === -1 ? '5px 2px 2px 5px' : '2px 5px 5px 2px',
+              borderRadius: fullWidth
+                ? side === -1
+                  ? '0 3px 3px 0'
+                  : '3px 0 0 3px'
+                : side === -1
+                  ? '5px 2px 2px 5px'
+                  : '2px 5px 5px 2px',
               background: `linear-gradient(180deg, ${brassDark} 0%, ${brassLight} 26%, ${brassMain} 55%, ${brassDark} 100%)`,
               boxShadow: '0 4px 10px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.45)',
               display: 'flex',
@@ -377,30 +385,32 @@ export function PlatenMechanism({
       </div>
 
       {/* Tiny embossed brass maker's bar beneath the platen */}
-      <div
-        aria-hidden="true"
-        style={{
-          height: 10,
-          margin: '0 24px',
-          borderRadius: '0 0 4px 4px',
-          background: 'linear-gradient(180deg, #100e0d 0%, #1c1917 100%)',
-          boxShadow: '0 8px 20px rgba(0,0,0,0.45)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <span
-          className="font-ui"
+      {!fullWidth && (
+        <div
+          aria-hidden="true"
           style={{
-            fontSize: 6.5,
-            letterSpacing: '0.32em',
-            color: darkMode ? 'rgba(212,180,115,0.42)' : 'rgba(181,147,82,0.38)',
+            height: 10,
+            margin: '0 24px',
+            borderRadius: '0 0 4px 4px',
+            background: 'linear-gradient(180deg, #100e0d 0%, #1c1917 100%)',
+            boxShadow: '0 8px 20px rgba(0,0,0,0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          UMBRA · PRECISION PLATEN
-        </span>
-      </div>
+          <span
+            className="font-ui"
+            style={{
+              fontSize: 6.5,
+              letterSpacing: '0.32em',
+              color: darkMode ? 'rgba(212,180,115,0.42)' : 'rgba(181,147,82,0.38)',
+            }}
+          >
+            UMBRA · PRECISION PLATEN
+          </span>
+        </div>
+      )}
     </div>
   );
 }

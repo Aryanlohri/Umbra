@@ -381,11 +381,14 @@ export function EclipseButton({
   darkMode,
   onTrigger,
   compact = false,
+  onLightPaper = false,
 }: {
   darkMode: boolean;
   onTrigger: (x: number, y: number) => void;
   compact?: boolean;
+  onLightPaper?: boolean;
 }) {
+  const lightSurface = onLightPaper && !darkMode;
   return (
     <button
       type="button"
@@ -404,10 +407,20 @@ export function EclipseButton({
         borderRadius: 999,
         fontSize: 11,
         letterSpacing: '0.06em',
-        background: darkMode ? 'rgba(212,180,115,0.16)' : 'rgba(241,235,224,0.1)',
-        color: darkMode ? '#ecd49c' : '#e6dfd1',
-        border: `1px solid ${darkMode ? 'rgba(212,180,115,0.45)' : 'rgba(241,235,224,0.22)'}`,
-        transition: 'background 0.2s ease, border-color 0.2s ease',
+        background: darkMode
+          ? 'rgba(212,180,115,0.16)'
+          : lightSurface
+            ? 'rgba(35,32,28,0.06)'
+            : 'rgba(241,235,224,0.1)',
+        color: darkMode ? '#ecd49c' : lightSurface ? '#23201c' : '#e6dfd1',
+        border: `1px solid ${
+          darkMode
+            ? 'rgba(212,180,115,0.45)'
+            : lightSurface
+              ? 'rgba(35,32,28,0.22)'
+              : 'rgba(241,235,224,0.22)'
+        }`,
+        transition: 'background 0.2s ease, border-color 0.2s ease, color 0.2s ease',
       }}
     >
       <IconEclipse size={14} dark={darkMode} />

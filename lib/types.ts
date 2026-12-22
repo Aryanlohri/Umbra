@@ -13,6 +13,7 @@ export type PaperRuling = 'blank' | 'dot' | 'ruled' | 'graph';
 export type Fastener = 'paperclip' | 'binderClip' | 'tape' | 'holes' | 'waxEclipse' | 'none';
 export type RibbonInkMode = 'black' | 'red';
 export type SoundProfile = 'desktop' | 'portable' | 'felt';
+export type WritingViewMode = 'full' | 'desk';
 export type CorrectionMode = 'erase' | 'strike';
 export type SpeechProviderKind = 'browser' | 'groq' | 'openai-compatible';
 
@@ -122,6 +123,7 @@ export interface UmbraSettings {
   fastener: Fastener;
   windowShadow: boolean;
   ribbonInkMode: RibbonInkMode;
+  writingView: WritingViewMode;
   curvedPaper: boolean;
   showMachine: boolean;
   softPageBreaks: boolean;
@@ -322,6 +324,7 @@ export const DEFAULT_SETTINGS: UmbraSettings = {
   fastener: 'paperclip',
   windowShadow: true,
   ribbonInkMode: 'black',
+  writingView: 'full',
   curvedPaper: true,
   showMachine: true,
   softPageBreaks: true,
