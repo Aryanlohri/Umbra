@@ -29,6 +29,7 @@ import { detectVocabularyCorrection, parseMachineVoiceCommand } from '@/lib/comm
 import { looksLikeMarkdown, parseMarkdownToBlocks } from '@/lib/markdown';
 import { parseSlashBlock } from '@/lib/transcript';
 import { copyLetterPNG, copyText, downloadMarkdown, exportLetterPNG, printLetter } from '@/lib/export';
+import { buildShareUrl } from '@/lib/share';
 import {
   DeskBackdrop,
   EclipseButton,
@@ -790,6 +791,14 @@ export function LetterView({
     showFlash(ok ? 'Copied PNG card to clipboard' : 'Clipboard image copy unavailable — try Save PNG');
   };
 
+  const handleCopyShareLink = async () => {
+    setOpenMenu(null);
+    const { url, tooLong } = await buildShareUrl(letter);
+    const ok = await copyText(url);
+    if (!ok) return showFlash('Could not copy share link');
+    showFlash(tooLong ? 'Copied link (long sheet — some apps may trim URLs)' : 'Copied zero-backend share link');
+  };
+
   const dockIconBtn: React.CSSProperties = {
     background: 'none',
     border: 'none',
@@ -941,6 +950,7 @@ export function LetterView({
               }}
             >
               {[
+                { label: 'Copy share link (#s=…)', run: () => void handleCopyShareLink() },
                 { label: 'Copy plain text', run: async () => { const ok = await copyText(letterPlainText(letter)); showFlash(ok ? 'Copied text' : 'Copy blocked'); setOpenMenu(null); } },
                 { label: 'Copy Markdown', run: async () => { const ok = await copyText(letterToMarkdown(letter)); showFlash(ok ? 'Copied Markdown' : 'Copy blocked'); setOpenMenu(null); } },
                 { label: 'Download Markdown (.md)', run: () => { downloadMarkdown(letter); setOpenMenu(null); showFlash('Downloaded .md'); } },

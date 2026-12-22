@@ -17,10 +17,12 @@ import {
   saveSettings,
 } from '@/lib/store';
 import { soundEngine } from '@/lib/audio';
+import { decodeShareLetter } from '@/lib/share';
 import { DeskBackdrop } from './PaperChrome';
 import { InkSpreadEvent, InkSpreadOverlay } from './InkSpreadOverlay';
 import { StudioView } from './StudioView';
 import { LetterView } from './LetterView';
+import { SharedSheetView } from './SharedSheetView';
 import { MiniWidget } from './MiniWidget';
 import { ShortcutSheet } from './ShortcutSheet';
 
@@ -79,6 +81,7 @@ export default function UmbraApp() {
   const [settings, setSettings] = useState<UmbraSettings>(DEFAULT_SETTINGS);
   const [letters, setLetters] = useState<UmbraLetter[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sharedLetter, setSharedLetter] = useState<UmbraLetter | null>(null);
   const [inkEvent, setInkEvent] = useState<InkSpreadEvent | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const inkSeqRef = useRef(0);
@@ -100,12 +103,27 @@ export default function UmbraApp() {
       setHydrated(true);
     });
 
+    const inspectHash = () => {
+      const hash = window.location.hash;
+      if (hash && hash.startsWith('#s=')) {
+        void decodeShareLetter(hash).then((decoded) => {
+          if (decoded) {
+            setSharedLetter(decoded);
+            setScreen('home');
+          }
+        });
+      }
+    };
+    inspectHash();
+    window.addEventListener('hashchange', inspectHash);
+
     // Register lightweight offline PWA service worker in production builds
     if (process.env.NODE_ENV === 'production' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       void navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
 
     return () => {
+      window.removeEventListener('hashchange', inspectHash);
       for (const timer of saveTimersRef.current.values()) clearTimeout(timer);
       soundEngine.dispose();
     };
@@ -279,6 +297,38 @@ export default function UmbraApp() {
     setLetters((prev) => [...imported, ...prev]);
   }, []);
 
+  const clearShareHash = useCallback(() => {
+    if (typeof window !== 'undefined' && window.location.hash.startsWith('#s=')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, []);
+
+  const handleSaveSharedCopy = useCallback(() => {
+    if (!sharedLetter) return;
+    const now = new Date().toISOString();
+    const saved: UmbraLetter = {
+      ...sharedLetter,
+      id: uid(),
+      createdAt: sharedLetter.createdAt || now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+    setLetters((prev) => [saved, ...prev]);
+    setSelectedId(saved.id);
+    resetHistory();
+    void saveLetterRecord(saved);
+    soundEngine.play('page');
+    clearShareHash();
+    setSharedLetter(null);
+    setScreen('letter');
+  }, [clearShareHash, resetHistory, sharedLetter]);
+
+  const handleDismissShared = useCallback(() => {
+    clearShareHash();
+    setSharedLetter(null);
+    setScreen('home');
+  }, [clearShareHash]);
+
   const handleWidgetAppend = useCallback(
     (text: string) => {
       const target = letters.find((l) => !l.deletedAt);
@@ -355,55 +405,67 @@ export default function UmbraApp() {
 
   return (
     <>
-      {screen === 'splash' && <SplashView settings={settings} onDone={finishSplash} />}
-
-      {(screen === 'home' || screen === 'desk') && (
-        <StudioView
-          tab={screen}
-          setTab={(t) => setScreen(t)}
-          letters={letters}
+      {sharedLetter ? (
+        <SharedSheetView
+          letter={sharedLetter}
           settings={settings}
-          onUpdateSettings={handleUpdateSettings}
+          onSaveCopy={handleSaveSharedCopy}
+          onDismiss={handleDismissShared}
           onToggleDarkMode={(x, y) => handleTriggerInkDarkMode(x, y)}
-          onOpenLetter={handleOpenLetter}
-          onNewLetter={handleNewLetter}
-          onDeleteLetter={handleDeleteLetter}
-          onRestoreLetter={handleRestoreLetter}
-          onDeleteForever={handleDeleteForever}
-          onTogglePin={handleTogglePin}
-          onImportLetters={handleImportLetters}
         />
-      )}
+      ) : (
+        <>
+          {screen === 'splash' && <SplashView settings={settings} onDone={finishSplash} />}
 
-      {screen === 'letter' && activeLetter && (
-        <LetterView
-          letter={activeLetter}
-          folioNo={activeFolioNo}
-          settings={settings}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onNewSheet={handleNewLetter}
-          onOpenShortcuts={() => setShowShortcuts(true)}
-          onUpdateLetter={handleUpdateLetter}
-          onUpdateSettings={handleUpdateSettings}
-          onToggleDarkMode={handleTriggerInkDarkMode}
-          onBack={() => {
-            soundEngine.play('page');
-            setScreen('home');
-          }}
-        />
-      )}
+          {(screen === 'home' || screen === 'desk') && (
+            <StudioView
+              tab={screen}
+              setTab={(t) => setScreen(t)}
+              letters={letters}
+              settings={settings}
+              onUpdateSettings={handleUpdateSettings}
+              onToggleDarkMode={(x, y) => handleTriggerInkDarkMode(x, y)}
+              onOpenLetter={handleOpenLetter}
+              onNewLetter={handleNewLetter}
+              onDeleteLetter={handleDeleteLetter}
+              onRestoreLetter={handleRestoreLetter}
+              onDeleteForever={handleDeleteForever}
+              onTogglePin={handleTogglePin}
+              onImportLetters={handleImportLetters}
+            />
+          )}
 
-      {settings.showWidget && screen !== 'splash' && screen !== 'letter' && (
-        <MiniWidget
-          letter={widgetLetter}
-          settings={settings}
-          onAppendText={handleWidgetAppend}
-          onOpenFull={() => handleOpenLetter(widgetLetter.id)}
-          onClose={() => handleUpdateSettings({ showWidget: false })}
-        />
+          {screen === 'letter' && activeLetter && (
+            <LetterView
+              letter={activeLetter}
+              folioNo={activeFolioNo}
+              settings={settings}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
+              onNewSheet={handleNewLetter}
+              onOpenShortcuts={() => setShowShortcuts(true)}
+              onUpdateLetter={handleUpdateLetter}
+              onUpdateSettings={handleUpdateSettings}
+              onToggleDarkMode={handleTriggerInkDarkMode}
+              onBack={() => {
+                soundEngine.play('page');
+                setScreen('home');
+              }}
+            />
+          )}
+
+          {settings.showWidget && screen !== 'splash' && screen !== 'letter' && (
+            <MiniWidget
+              letter={widgetLetter}
+              settings={settings}
+              onAppendText={handleWidgetAppend}
+              onOpenFull={() => handleOpenLetter(widgetLetter.id)}
+              onClose={() => handleUpdateSettings({ showWidget: false })}
+            />
+          )}
+        </>
       )}
 
       {showShortcuts && <ShortcutSheet onClose={() => setShowShortcuts(false)} />}
