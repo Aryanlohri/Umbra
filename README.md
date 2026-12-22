@@ -31,27 +31,23 @@ Zero audio files to download — every sound is synthesized via Web Audio with 4
 
 ### Voice-to-Ink Dictation & AI Composition
 - **Zero-key default:** Built-in Browser Speech API gives instant live italic **graphite pencil** drafts that strike into ink when finalized.
-- **Optional BYOK Whisper + LLM:** Connect **Groq** (`whisper-large-v3` + `openai/gpt-oss-20b`, free tier available) or any OpenAI-compatible server (**Ollama**, **LM Studio**) for:
-  - Accurate transcription with `MediaRecorder` + live audio metering and 24 MB upload guard
+- **Deepgram real-time streaming:** Connect a Deepgram key for low-latency WebSocket streaming interim drafts in any modern browser.
+- **On-device Offline Whisper (WebGPU / WASM):** Lazy-loads `onnx-community/whisper-tiny.en` directly in the browser on first use — zero bundle bloat, zero audio leaving your laptop once cached.
+- **BYOK Whisper + LLM:** Connect **Groq** (`whisper-large-v3` + `openai/gpt-oss-20b`, free tier available) or any OpenAI-compatible server (**Ollama**, **LM Studio**) for:
+  - Accurate transcription with `MediaRecorder` + live audio metering, mic signal test widget, and 24 MB upload guard
   - Hardened transcript guards: Whisper `no_speech_prob` hallucination & multilingual subtitle-credit filtering, `<think>` tag stripping, 12-word prompt-echo rejection, `EMPTY` distrust threshold, and rate-limit cooldown with fallback model switching
   - Structured composition into `title`, `text`, `quote`, `code`, `table`, `checklist`, and hand-drawn `diagram` blocks
-  - Offline developer syntax (`"underscore"` → `_`, `"dash dash fix"` → `--fix`) and custom vocabulary
-- **Carbon Copy raw recovery:** Every AI-composed block retains its original spoken transcript so you can peek at a blue-tinted **Carbon Copy** diff or revert in one click.
+  - Offline developer syntax (`"underscore"` → `_`, `"dash dash fix"` → `--fix`) and **auto-learning custom vocabulary** chips when you correct an AI-spelled word
+- **Hands-free machine voice commands:** Say `"red ribbon"`, `"black ribbon"`, `"drop ink"`, `"clear eclipse"`, `"margin note: …"`, `"new heading …"`, `"undo that"`, `"redo"`, or `"fresh sheet"`.
+- **Carbon Copy raw recovery & Revision History:** Every AI-composed block retains its original spoken transcript for one-click peek/revert, and the **History** timeline drawer lets you scrub and restore checkpoints anytime.
 - **Voice Edit Mode:** Click the mic icon on any block to rewrite or convert it by voice with a before/after diff preview before accepting.
 
-### Directly Editable Structured Blocks
-- **Titles** with centered uppercase tracking and dashed underline
-- **Prose** with deterministic per-glyph ribbon wear & jitter (and optional Purist strike-through mode)
-- **Quotes** set in italic `Fraunces`
-- **Code blocks** in `IBM Plex Mono` with editable language badge and one-click copy
-- **Tables** with wrapping cells, inline editing, and `+ Row` / `+ Column` controls
-- **Checklists** with typewriter `[ ]` / `[x]` toggles
-- **Hand-drawn diagrams** rendered as double-stroked wobbly SVG flowcharts — click any node to rename, double-click to cycle shape (`box` / `ellipse` / `diamond`), or add steps inline
-
-### Local-First Library & Portable Exports
-- **IndexedDB persistence** with automatic `localStorage` fallback, pinning, search, soft page breaks (or optional Purist 3,000-character limit), Undo/Redo, 30-day **Recently Deleted**, and a corner **3×5 quick index card**
-- **Exports:** Copy plain text · Copy / Download **Markdown** (with GFM tables & Mermaid diagrams) · High-DPI **PNG** · **1080×1920 Stories** card · **Print / Save as PDF** (`@media print` stylesheet)
-- **Backups:** Portable JSON export/import — also supports importing **notype** `pages.json` archives
+### Directly Editable Structured Blocks & Power Features
+- **Full-paper default + Desk view toggle:** Write edge-to-edge on cotton paper with an adaptive top bar, or zoom back out to the framed walnut desk view anytime.
+- **Titles, prose, quotes, code blocks, tables, checklists & hand-drawn SVG diagrams** — plus **drag-and-drop block reordering** (`⋮⋮` grip), **smart Markdown paste** (Slack/Notion/GitHub → Umbra blocks), **gutter Margin Notes**, and a keyboard-navigable **`/` slash menu** (`↑` / `↓` / `Enter`).
+- **Custom sound packs:** Load your own recorded WAV/MP3 samples for `key`, `return`, and `bell` in **Desk → Machine sound**, or use the 3 synthesized machine profiles.
+- **Installable Offline PWA:** Includes `manifest.json`, eclipse SVG icon, and a shell-caching service worker (`sw.js`) so Umbra installs as a standalone frameless app window.
+- **Platen-framed Exports:** Copy plain text · Copy / Download **Markdown** (with GFM tables, Mermaid diagrams & margin notes) · **Copy PNG Card to clipboard** · Save **4:5**, **16:9**, **9:16 Stories** cards (with the Brass Platen roller rendered right beneath the sheet!) · Save full sheet PNG · **Print / Save as PDF** (`@media print` stylesheet).
 
 ---
 
