@@ -23,6 +23,7 @@ import { soundEngine } from '@/lib/audio';
 import { downloadBackupJSON, parseImportedLetters } from '@/lib/export';
 import { testConnection } from '@/lib/composer';
 import { DeskBackdrop, EclipseButton, FastenerMark, FolioStamp, PaperSurface } from './PaperChrome';
+import { MicTester } from './MicTester';
 import {
   IconArchive,
   IconArrowLeft,
@@ -734,6 +735,49 @@ export function StudioView({
                             </button>
                           ))}
                         </div>
+                        <div style={{ marginTop: 16, paddingTop: 12, borderTop: `1px solid ${divider}` }}>
+                          <div className="font-ui" style={{ fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', opacity: 0.62, marginBottom: 8 }}>
+                            Custom recorded sound samples (WAV / MP3)
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            {(['key', 'return', 'bell'] as const).map((kind) => (
+                              <label
+                                key={kind}
+                                className="font-ui"
+                                style={{
+                                  padding: '5px 10px',
+                                  borderRadius: 6,
+                                  border: `1px dashed ${divider}`,
+                                  fontSize: 11,
+                                  cursor: 'pointer',
+                                  opacity: 0.82,
+                                }}
+                              >
+                                Load {kind}
+                                <input
+                                  type="file"
+                                  accept="audio/*"
+                                  style={{ display: 'none' }}
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    const ok = await soundEngine.loadCustomSample(kind, file);
+                                    if (ok) soundEngine.play(kind, true);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => soundEngine.clearCustomSamples()}
+                              className="font-ui"
+                              style={{ background: 'none', border: 'none', textDecoration: 'underline', fontSize: 11, opacity: 0.6 }}
+                            >
+                              Reset to synth
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -797,17 +841,28 @@ export function StudioView({
                         dark={isDark}
                         options={[
                           { id: 'browser', label: 'Browser (live pencil)' },
+                          { id: 'deepgram', label: 'Deepgram Streaming' },
                           { id: 'groq', label: 'Groq Whisper' },
-                          { id: 'openai-compatible', label: 'OpenAI-compatible / Local' },
+                          { id: 'local-whisper', label: 'Local Whisper (Offline)' },
+                          { id: 'openai-compatible', label: 'OpenAI-compatible / Ollama' },
                         ]}
                         value={settings.speech.provider}
                         onChange={(provider) =>
                           patchSpeech({
                             provider,
                             baseUrl: provider === 'groq' ? 'https://api.groq.com/openai/v1' : settings.speech.baseUrl,
+                            transcriptionModel:
+                              provider === 'local-whisper'
+                                ? 'onnx-community/whisper-tiny.en'
+                                : provider === 'groq'
+                                  ? 'whisper-large-v3'
+                                  : settings.speech.transcriptionModel,
                           })
                         }
                       />
+                      <div style={{ margin: '8px 0 12px' }}>
+                        <MicTester dark={isDark} />
+                      </div>
                       <div style={{ display: 'grid', gap: 10, padding: '8px 0' }}>
                         <select
                           value={settings.speech.language}
@@ -945,7 +1000,7 @@ export function StudioView({
                   <Row icon={<IconWidget size={15} />} title="3×5 quick index card" subtitle="Show floating note card on the desk tray" onClick={() => onUpdateSettings({ showWidget: !settings.showWidget })} toggleValue={settings.showWidget} />
 
                   <Section title="Voice & Intelligence" />
-                  <Row icon={<IconWaveform size={15} />} title="Speech & AI" subtitle={`${settings.speech.provider} · ${settings.speech.aiComposeEnabled ? 'AI compose on' : 'Raw dictation'}`} onClick={() => setDeskPage('speech')} />
+                  <Row icon={<IconWaveform size={15} />} title="Speech & AI" subtitle={`${settings.speech.provider === 'deepgram' ? 'Deepgram streaming' : settings.speech.provider === 'local-whisper' ? 'Local Whisper (offline)' : settings.speech.provider} · ${settings.speech.aiComposeEnabled ? 'AI compose on' : 'Raw dictation'}`} onClick={() => setDeskPage('speech')} />
 
                   <Section title="Stationery & Archive" />
                   <Row icon={<IconDoc size={15} />} title="New sheet defaults" subtitle={`${settings.defaultStyle.paper} · ${settings.defaultStyle.ribbon} · ${settings.defaultStyle.scale}%`} onClick={() => setDeskPage('defaults')} />

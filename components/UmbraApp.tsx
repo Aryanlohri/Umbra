@@ -18,10 +18,11 @@ import {
 } from '@/lib/store';
 import { soundEngine } from '@/lib/audio';
 import { DeskBackdrop } from './PaperChrome';
-import { InkSpreadEvent, InkSpreadOverlay } from './InkSpreadOverlay';
+import { InkSpreadEvent, InkSpreadOverlay, runNativeInkViewTransition } from './InkSpreadOverlay';
 import { StudioView } from './StudioView';
 import { LetterView } from './LetterView';
 import { MiniWidget } from './MiniWidget';
+import { ShortcutSheet } from './ShortcutSheet';
 
 type Screen = 'splash' | 'home' | 'desk' | 'letter';
 
@@ -79,6 +80,8 @@ export default function UmbraApp() {
   const [letters, setLetters] = useState<UmbraLetter[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [inkEvent, setInkEvent] = useState<InkSpreadEvent | null>(null);
+  const [inkRimOnly, setInkRimOnly] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const inkSeqRef = useRef(0);
 
   const undoStackRef = useRef<LetterBlock[][]>([]);
@@ -97,6 +100,11 @@ export default function UmbraApp() {
       if (firstActive) setSelectedId(firstActive.id);
       setHydrated(true);
     });
+
+    // Register lightweight offline PWA service worker in production builds
+    if (process.env.NODE_ENV === 'production' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      void navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
 
     return () => {
       for (const timer of saveTimersRef.current.values()) clearTimeout(timer);
@@ -123,19 +131,27 @@ export default function UmbraApp() {
     });
   }, []);
 
-  // Signature organic ink-spread dark mode toggle!
+  // True DOM-inside-the-ink-blot View Transition with automatic Canvas wash fallback!
   const handleTriggerInkDarkMode = useCallback(
-    (x: number, y: number) => {
-      if (inkEvent) return; // avoid stacking mid-wash
+    (x: number, y: number, forcedTarget?: boolean) => {
+      if (inkEvent) return;
+      const targetDark = typeof forcedTarget === 'boolean' ? forcedTarget : !settings.darkMode;
+      if (targetDark === settings.darkMode) return;
       soundEngine.wake();
       soundEngine.play('ink');
       inkSeqRef.current += 1;
-      setInkEvent({
-        id: inkSeqRef.current,
-        x,
-        y,
-        targetDark: !settings.darkMode,
+      const evt: InkSpreadEvent = { id: inkSeqRef.current, x, y, targetDark };
+
+      const usedNative = runNativeInkViewTransition(evt, (dark) => {
+        setSettings((prev) => {
+          const next = { ...prev, darkMode: dark };
+          saveSettings(next);
+          return next;
+        });
       });
+
+      setInkRimOnly(usedNative);
+      setInkEvent(evt);
     },
     [inkEvent, settings.darkMode],
   );
@@ -304,12 +320,16 @@ export default function UmbraApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const inInput = e.target instanceof HTMLElement && Boolean(e.target.closest('input, textarea, select, [contenteditable="true"]'));
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         handleNewLetter();
       } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         handleTriggerInkDarkMode(window.innerWidth - 130, 28);
+      } else if (!inInput && e.key === '?') {
+        e.preventDefault();
+        setShowShortcuts((s) => !s);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -356,7 +376,7 @@ export default function UmbraApp() {
           letters={letters}
           settings={settings}
           onUpdateSettings={handleUpdateSettings}
-          onToggleDarkMode={handleTriggerInkDarkMode}
+          onToggleDarkMode={(x, y) => handleTriggerInkDarkMode(x, y)}
           onOpenLetter={handleOpenLetter}
           onNewLetter={handleNewLetter}
           onDeleteLetter={handleDeleteLetter}
@@ -376,6 +396,8 @@ export default function UmbraApp() {
           canRedo={canRedo}
           onUndo={handleUndo}
           onRedo={handleRedo}
+          onNewSheet={handleNewLetter}
+          onOpenShortcuts={() => setShowShortcuts(true)}
           onUpdateLetter={handleUpdateLetter}
           onUpdateSettings={handleUpdateSettings}
           onToggleDarkMode={handleTriggerInkDarkMode}
@@ -396,9 +418,11 @@ export default function UmbraApp() {
         />
       )}
 
-      {/* Signature organic ink-spread overlay */}
+      {showShortcuts && <ShortcutSheet onClose={() => setShowShortcuts(false)} />}
+
       <InkSpreadOverlay
         event={inkEvent}
+        rimOnly={inkRimOnly}
         onSwapTheme={handleInkSwap}
         onComplete={() => setInkEvent(null)}
       />

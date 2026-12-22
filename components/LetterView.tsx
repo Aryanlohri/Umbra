@@ -5,6 +5,8 @@ import {
   FASTENERS,
   FIRST_LINES,
   LetterBlock,
+  LetterSnapshot,
+  MarginNote,
   PAPER_RULINGS,
   PAPER_TONES,
   PURIST_CHAR_LIMIT,
@@ -23,8 +25,10 @@ import {
 import { soundEngine } from '@/lib/audio';
 import { useSpeech } from '@/lib/speech';
 import { canUseLLM, composeTranscript, rewriteBlockWithVoice } from '@/lib/composer';
+import { detectVocabularyCorrection, parseMachineVoiceCommand } from '@/lib/commands';
+import { looksLikeMarkdown, parseMarkdownToBlocks } from '@/lib/markdown';
 import { parseSlashBlock } from '@/lib/transcript';
-import { copyText, downloadMarkdown, exportLetterPNG, printLetter } from '@/lib/export';
+import { copyLetterPNG, copyText, downloadMarkdown, exportLetterPNG, printLetter } from '@/lib/export';
 import {
   DeskBackdrop,
   EclipseButton,
@@ -35,9 +39,12 @@ import {
   VerticalMarginRuler,
 } from './PaperChrome';
 import { PlatenMechanism } from './PlatenMechanism';
+import { SlashMenu } from './SlashMenu';
+import { HistoryDrawer } from './HistoryDrawer';
 import { LetterBlockView } from './blocks/LetterBlockView';
 import {
   IconArrowLeft,
+  IconClose,
   IconDoc,
   IconGrid,
   IconKeyboard,
@@ -51,60 +58,6 @@ import {
   IconUndo,
 } from './Icons';
 
-interface SlashOption {
-  cmd: string;
-  label: string;
-  desc: string;
-  create: () => LetterBlock;
-}
-
-const SLASH_OPTIONS: SlashOption[] = [
-  { cmd: '/title', label: 'Title', desc: 'Centered heading', create: () => ({ id: uid(), kind: 'title', text: 'Untitled' }) },
-  {
-    cmd: '/table',
-    label: 'Table',
-    desc: 'Ruled editable table',
-    create: () => ({ id: uid(), kind: 'table', text: '', columns: ['Item', 'Notes', 'Status'], rows: [['', '', '']] }),
-  },
-  {
-    cmd: '/code',
-    label: 'Code block',
-    desc: 'Monospace + copy button',
-    create: () => ({ id: uid(), kind: 'code', language: 'ts', text: '' }),
-  },
-  {
-    cmd: '/todo',
-    label: 'Checklist',
-    desc: 'Typewriter [ ] / [x]',
-    create: () => ({ id: uid(), kind: 'checklist', text: '', items: [{ id: uid(), text: '', checked: false }] }),
-  },
-  {
-    cmd: '/quote',
-    label: 'Quote',
-    desc: 'Fraunces italic epigraph',
-    create: () => ({ id: uid(), kind: 'quote', text: 'The umbra is where the contrast sharpens.' }),
-  },
-  {
-    cmd: '/diagram',
-    label: 'Diagram',
-    desc: 'Hand-drawn SVG flowchart',
-    create: () => ({
-      id: uid(),
-      kind: 'diagram',
-      text: 'Flow',
-      nodes: [
-        { id: 'a', label: 'Pencil draft', shape: 'ellipse' },
-        { id: 'b', label: 'Iron-gall ink', shape: 'box' },
-        { id: 'c', label: 'Sheet', shape: 'ellipse' },
-      ],
-      edges: [
-        { from: 'a', to: 'b' },
-        { from: 'b', to: 'c' },
-      ],
-    }),
-  },
-];
-
 type PopoverMenu = null | 'paper' | 'share';
 
 export function LetterView({
@@ -115,6 +68,8 @@ export function LetterView({
   canRedo,
   onUndo,
   onRedo,
+  onNewSheet,
+  onOpenShortcuts,
   onUpdateLetter,
   onUpdateSettings,
   onToggleDarkMode,
@@ -127,16 +82,22 @@ export function LetterView({
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  onNewSheet: () => void;
+  onOpenShortcuts: () => void;
   onUpdateLetter: (updater: (prev: UmbraLetter) => UmbraLetter, recordHistory?: boolean) => void;
   onUpdateSettings: (patch: Partial<UmbraSettings>) => void;
-  onToggleDarkMode: (x: number, y: number) => void;
+  onToggleDarkMode: (x: number, y: number, forcedTarget?: boolean) => void;
   onBack: () => void;
 }) {
   const [openMenu, setOpenMenu] = useState<PopoverMenu>(null);
   const [showSlash, setShowSlash] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showMarginPanel, setShowMarginPanel] = useState(false);
   const [showTextDock, setShowTextDock] = useState(false);
   const [draftInput, setDraftInput] = useState('');
+  const [newMarginNote, setNewMarginNote] = useState('');
   const [flash, setFlash] = useState<string | null>(null);
+  const [vocabSuggestion, setVocabSuggestion] = useState<string | null>(null);
   const [strikeTick, setStrikeTick] = useState(0);
   const [bellTick, setBellTick] = useState(0);
   const [feedBump, setFeedBump] = useState(false);
@@ -144,6 +105,7 @@ export function LetterView({
   const [scrollProgress, setScrollProgress] = useState(0);
   const [cursorXPercent, setCursorXPercent] = useState(0.14);
   const [composingAI, setComposingAI] = useState(false);
+  const [wideViewport, setWideViewport] = useState(false);
   const [activeReveal, setActiveReveal] = useState<{ blockId: string; count: number; total: number } | null>(null);
 
   const [voiceEditTarget, setVoiceEditTarget] = useState<LetterBlock | null>(null);
@@ -152,6 +114,7 @@ export function LetterView({
   const sheetRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLSpanElement>(null);
+  const dragFromRef = useRef<number | null>(null);
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bumpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -178,11 +141,46 @@ export function LetterView({
   const topBarInk = isFullPaper && !isDark ? '#23201c' : '#efe8db';
   const topBarMuted = isFullPaper && !isDark ? 'rgba(35,32,28,0.72)' : 'rgba(239,232,219,0.78)';
   const topBarDivider = isFullPaper && !isDark ? 'rgba(35,32,28,0.18)' : 'rgba(239,232,219,0.2)';
+  const marginNotes = letter.marginNotes ?? [];
 
   const showFlash = useCallback((msg: string) => {
     setFlash(msg);
-    setTimeout(() => setFlash((cur) => (cur === msg ? null : cur)), 2400);
+    setTimeout(() => setFlash((cur) => (cur === msg ? null : cur)), 2500);
   }, []);
+
+  const saveSnapshot = useCallback(
+    (reason: string, blocksOverride?: LetterBlock[]) => {
+      onUpdateLetter((prev) => {
+        const snap: LetterSnapshot = {
+          id: uid(),
+          savedAt: new Date().toISOString(),
+          reason,
+          blocks: blocksOverride ?? prev.blocks,
+        };
+        return { ...prev, snapshots: [...(prev.snapshots ?? []).slice(-29), snap] };
+      }, false);
+    },
+    [onUpdateLetter],
+  );
+
+  const addMarginNote = useCallback(
+    (text: string, color: 'red' | 'pencil' = 'red') => {
+      const clean = text.trim();
+      if (!clean) return;
+      const note: MarginNote = { id: uid(), text: clean, createdAt: new Date().toISOString(), color };
+      onUpdateLetter((prev) => ({ ...prev, marginNotes: [...(prev.marginNotes ?? []), note] }), false);
+      soundEngine.play('key');
+      showFlash('Pinned margin note');
+    },
+    [onUpdateLetter, showFlash],
+  );
+
+  const deleteMarginNote = useCallback(
+    (id: string) => {
+      onUpdateLetter((prev) => ({ ...prev, marginNotes: (prev.marginNotes ?? []).filter((n) => n.id !== id) }), false);
+    },
+    [onUpdateLetter],
+  );
 
   const triggerFocusPulse = useCallback(() => {
     setFocusWriting(true);
@@ -265,12 +263,17 @@ export function LetterView({
     [ringMarginBell, stopReveal, triggerFeedBump, triggerFocusPulse],
   );
 
-  // Subtle sheet feed sound on mount
   useEffect(() => {
     soundEngine.play('feed');
   }, [letter.id]);
 
-  // Direct on-paper single-character typing (no typing strip needed!)
+  useEffect(() => {
+    const check = () => setWideViewport(window.innerWidth >= 1180);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
+
   const typeDirectChar = useCallback(
     (char: string) => {
       if (settingsRef.current.puristMode && letterCharCount(letterRef.current) >= PURIST_CHAR_LIMIT) {
@@ -284,17 +287,14 @@ export function LetterView({
       setStrikeTick((t) => t + 1);
 
       const ribbonAccent: 'red' | undefined = settingsRef.current.ribbonInkMode === 'red' ? 'red' : undefined;
-      const isNewline = char === '\n';
-      if (isNewline) {
+      if (char === '\n') {
         lastStrikeColRef.current = 0;
         triggerFeedBump();
         soundEngine.play('return');
       } else {
         lastStrikeColRef.current += 1;
         soundEngine.play(char === ' ' ? 'space' : 'key');
-        if (settingsRef.current.bellEnabled && lastStrikeColRef.current === 55) {
-          ringMarginBell();
-        }
+        if (settingsRef.current.bellEnabled && lastStrikeColRef.current === 55) ringMarginBell();
         if (lastStrikeColRef.current >= 62) {
           lastStrikeColRef.current = 0;
           triggerFeedBump();
@@ -351,7 +351,7 @@ export function LetterView({
         }
       } else {
         const nextText = last.text.slice(0, -1);
-        if (nextText.length === 0 && blocks.length > 0) blocks.pop();
+        if (nextText.length === 0) blocks.pop();
         else blocks[blocks.length - 1] = { ...last, text: nextText, struckIndices: undefined };
       }
       return { ...prev, blocks };
@@ -403,10 +403,38 @@ export function LetterView({
     async (spoken: string) => {
       const clean = spoken.trim();
       if (!clean) return;
+
       if (voiceEditTarget) {
         await runVoiceEdit(voiceEditTarget, clean);
         return;
       }
+
+      // Hands-free machine voice commands!
+      const cmd = parseMachineVoiceCommand(clean);
+      if (cmd) {
+        if (cmd.type === 'ribbon') {
+          onUpdateSettings({ ribbonInkMode: cmd.mode });
+          soundEngine.play('key');
+          showFlash(cmd.mode === 'red' ? 'Terracotta red ribbon engaged' : 'Iron-gall black ribbon engaged');
+          return;
+        }
+        if (cmd.type === 'darkMode') {
+          onToggleDarkMode(window.innerWidth - 110, 28, cmd.targetDark);
+          return;
+        }
+        if (cmd.type === 'marginNote') {
+          addMarginNote(cmd.text, 'red');
+          return;
+        }
+        if (cmd.type === 'title') {
+          appendBlocks([{ id: uid(), kind: 'title', text: cmd.text }], true);
+          return;
+        }
+        if (cmd.type === 'undo') return onUndo();
+        if (cmd.type === 'redo') return onRedo();
+        if (cmd.type === 'newSheet') return onNewSheet();
+      }
+
       if (/^\/(title|code|table|todo|checklist|quote|diagram)\b/i.test(clean)) {
         appendBlocks([parseSlashBlock(clean, clean)], false);
         return;
@@ -429,6 +457,7 @@ export function LetterView({
         return;
       }
 
+      saveSnapshot('Before AI compose', letterRef.current.blocks);
       onUpdateLetter((prev) => ({ ...prev, blocks: [...prev.blocks, rawBlock] }), true);
       triggerFeedBump();
       triggerFocusPulse();
@@ -451,32 +480,74 @@ export function LetterView({
         if (last.kind === 'table' || last.kind === 'diagram') soundEngine.play('feed');
       }
     },
-    [appendBlocks, onUpdateLetter, runVoiceEdit, showFlash, startReveal, stopReveal, triggerFeedBump, triggerFocusPulse, voiceEditTarget],
+    [
+      addMarginNote,
+      appendBlocks,
+      onNewSheet,
+      onRedo,
+      onToggleDarkMode,
+      onUndo,
+      onUpdateLetter,
+      onUpdateSettings,
+      runVoiceEdit,
+      saveSnapshot,
+      showFlash,
+      startReveal,
+      stopReveal,
+      triggerFeedBump,
+      triggerFocusPulse,
+      voiceEditTarget,
+    ],
   );
 
-  const speech = useSpeech({
-    settings: settings.speech,
-    onFinal: handleFinalTranscript,
-  });
-
+  const speech = useSpeech({ settings: settings.speech, onFinal: handleFinalTranscript });
   const listeningOrBusy = speech.listening || speech.transcribing || composingAI;
-  const chromeDimmed = (focusWriting || speech.listening) && !openMenu && !showSlash && !showTextDock && !voiceEditTarget && !voiceEditDiff;
+  const chromeDimmed =
+    (focusWriting || speech.listening) &&
+    !openMenu &&
+    !showSlash &&
+    !showTextDock &&
+    !showHistory &&
+    !showMarginPanel &&
+    !voiceEditTarget &&
+    !voiceEditDiff;
 
-  // Measure horizontal cursor ratio for the Brass Platen Sighting Guide!
+  // Smart Markdown paste outside form controls
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const target = e.target;
+      if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const text = e.clipboardData?.getData('text/plain');
+      if (!text) return;
+      e.preventDefault();
+      if (looksLikeMarkdown(text)) {
+        const parsed = parseMarkdownToBlocks(text);
+        if (parsed.length > 0) {
+          saveSnapshot('Before Markdown paste');
+          appendBlocks(parsed, false);
+          showFlash(`Pasted ${parsed.length} Markdown block${parsed.length === 1 ? '' : 's'}`);
+          return;
+        }
+      }
+      appendBlocks([{ id: uid(), kind: 'text', text: text.trim() }], false);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [appendBlocks, saveSnapshot, showFlash]);
+
+  // Measure horizontal cursor ratio for the Brass Platen sighting guide
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       if (!endRef.current || !sheetRef.current) return;
       const sRect = sheetRef.current.getBoundingClientRect();
       const eRect = endRef.current.getBoundingClientRect();
       if (sRect.width > 0) {
-        const pct = (eRect.left - sRect.left) / sRect.width;
-        setCursorXPercent(Math.max(0.06, Math.min(0.92, pct)));
+        setCursorXPercent(Math.max(0.06, Math.min(0.92, (eRect.left - sRect.left) / sRect.width)));
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [letter.blocks, speech.interim, activeReveal?.count, strikeTick]);
+  }, [letter.blocks, speech.interim, activeReveal?.count, strikeTick, isFullPaper]);
 
-  // Keep active line anchored nicely above the platen roller
   useEffect(() => {
     if (endRef.current && (speech.interim || activeReveal || strikeTick > 0)) {
       endRef.current.scrollIntoView({ block: 'end', behavior: 'auto' });
@@ -502,7 +573,6 @@ export function LetterView({
     };
   }, []);
 
-  // Wake dimmed chrome whenever the pointer moves
   useEffect(() => {
     const wake = () => {
       if (focusWriting && !speech.listening) setFocusWriting(false);
@@ -511,7 +581,6 @@ export function LetterView({
     return () => window.removeEventListener('pointermove', wake);
   }, [focusWriting, speech.listening]);
 
-  // Unified keyboard engine: Space push-to-talk, direct-on-paper typing, slash palette, ribbon flip!
   useEffect(() => {
     const isTypingTarget = (target: EventTarget | null) =>
       target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, button, [contenteditable="true"]'));
@@ -533,6 +602,8 @@ export function LetterView({
       if (e.key === 'Escape') {
         if (openMenu) return setOpenMenu(null);
         if (showSlash) return setShowSlash(false);
+        if (showHistory) return setShowHistory(false);
+        if (showMarginPanel) return setShowMarginPanel(false);
         if (voiceEditTarget) return setVoiceEditTarget(null);
         if (showTextDock) return setShowTextDock(false);
         if (activeReveal) return stopReveal();
@@ -553,7 +624,7 @@ export function LetterView({
         return;
       }
 
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.key === '?') return;
 
       if (e.key === '/') {
         e.preventDefault();
@@ -598,7 +669,24 @@ export function LetterView({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [activeReveal, handleDirectBackspace, onBack, onRedo, onUndo, openMenu, showSlash, showTextDock, speech, stopReveal, toggleRibbon, triggerFocusPulse, typeDirectChar, voiceEditTarget]);
+  }, [
+    activeReveal,
+    handleDirectBackspace,
+    onBack,
+    onRedo,
+    onUndo,
+    openMenu,
+    showHistory,
+    showMarginPanel,
+    showSlash,
+    showTextDock,
+    speech,
+    stopReveal,
+    toggleRibbon,
+    triggerFocusPulse,
+    typeDirectChar,
+    voiceEditTarget,
+  ]);
 
   const handleDockSubmit = () => {
     const raw = draftInput.trim();
@@ -609,6 +697,15 @@ export function LetterView({
       void runVoiceEdit(voiceEditTarget, raw);
       return;
     }
+    if (looksLikeMarkdown(raw)) {
+      const blocks = parseMarkdownToBlocks(raw);
+      if (blocks.length) {
+        saveSnapshot('Before Markdown paste');
+        appendBlocks(blocks, false);
+        setShowTextDock(false);
+        return;
+      }
+    }
     const block = parseSlashBlock(raw);
     appendBlocks([block], block.kind === 'text' || block.kind === 'title');
     if (block.kind !== 'text') setShowTextDock(false);
@@ -616,6 +713,14 @@ export function LetterView({
 
   const updateBlock = (id: string, next: LetterBlock) => {
     onUpdateLetter((prev) => ({ ...prev, blocks: prev.blocks.map((b) => (b.id === id ? next : b)) }), false);
+  };
+
+  const handleTextEditCommit = (before: string, after: string) => {
+    const word = detectVocabularyCorrection(before, after);
+    if (!word) return;
+    const existing = settingsRef.current.speech.vocabulary.toLowerCase();
+    if (existing.includes(word.toLowerCase())) return;
+    setVocabSuggestion(word);
   };
 
   const deleteBlock = (id: string) => {
@@ -634,6 +739,19 @@ export function LetterView({
     }, true);
   };
 
+  const handleDropBlock = (toIndex: number) => {
+    const fromIndex = dragFromRef.current;
+    dragFromRef.current = null;
+    if (fromIndex === null || fromIndex === toIndex) return;
+    onUpdateLetter((prev) => {
+      const copy = [...prev.blocks];
+      const [item] = copy.splice(fromIndex, 1);
+      copy.splice(toIndex, 0, item);
+      return { ...prev, blocks: copy };
+    }, true);
+    soundEngine.play('feed');
+  };
+
   const cycleRuling = () => {
     const ids = PAPER_RULINGS.map((r) => r.id);
     const next = ids[(ids.indexOf(settings.paperRuling) + 1) % ids.length];
@@ -648,14 +766,20 @@ export function LetterView({
     showFlash(`Fastener: ${FASTENERS.find((f) => f.id === next)?.label}`);
   };
 
-  const handleExportPNG = async (stories: boolean) => {
+  const handleExportPNG = async (preset: 'sheet' | 'story' | 'card-4x5' | 'card-16x9') => {
     setOpenMenu(null);
     try {
-      await exportLetterPNG(isDark ? { ...letter, style: effectiveStyle } : letter, { stories });
-      showFlash(stories ? 'Saved Story PNG (1080×1920)' : 'Saved PNG');
+      await exportLetterPNG(letter, { preset, includePlaten: preset !== 'sheet', darkMode: isDark });
+      showFlash(`Saved ${preset} PNG`);
     } catch {
       showFlash('Could not render PNG.');
     }
+  };
+
+  const handleCopyPNG = async () => {
+    setOpenMenu(null);
+    const ok = await copyLetterPNG(letter, { preset: 'card-4x5', darkMode: isDark });
+    showFlash(ok ? 'Copied PNG card to clipboard' : 'Clipboard image copy unavailable — try Save PNG');
   };
 
   const dockIconBtn: React.CSSProperties = {
@@ -670,6 +794,8 @@ export function LetterView({
     opacity: 0.8,
   };
 
+  const showGutter = isFullPaper && wideViewport && marginNotes.length > 0;
+
   return (
     <DeskBackdrop mat={settings.deskMat} darkMode={isDark} windowShadow={settings.windowShadow}>
       {settings.lampOn && (
@@ -682,7 +808,7 @@ export function LetterView({
         />
       )}
 
-      {/* Slim top desk rail (adaptive ink over full light paper, auto-dims gently while writing!) */}
+      {/* Slim top desk rail */}
       <header
         className={`no-print focus-fade ${chromeDimmed ? 'focus-dimmed' : ''}`}
         style={{
@@ -694,7 +820,7 @@ export function LetterView({
           zIndex: 24,
           display: 'flex',
           alignItems: 'center',
-          gap: 12,
+          gap: 10,
           padding: '0 22px',
           color: topBarInk,
           transition: 'color 0.25s ease, opacity 0.6s ease',
@@ -704,17 +830,7 @@ export function LetterView({
           type="button"
           onClick={onBack}
           className="font-ui"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            background: 'none',
-            border: 'none',
-            fontSize: 11.5,
-            letterSpacing: '0.08em',
-            color: topBarMuted,
-            padding: '4px 6px',
-          }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', fontSize: 11.5, letterSpacing: '0.08em', color: topBarMuted, padding: '4px 6px' }}
           title="Back to tray (Esc)"
         >
           <IconArrowLeft size={15} /> Tray
@@ -727,6 +843,16 @@ export function LetterView({
         </button>
         <button type="button" onClick={onRedo} disabled={!canRedo} style={{ ...dockIconBtn, opacity: canRedo ? 0.85 : 0.25 }} title="Redo (Ctrl/Cmd + Shift + Z)">
           <IconRedo size={14} />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowHistory(true)}
+          className="font-ui"
+          style={{ background: 'none', border: 'none', fontSize: 10.5, letterSpacing: '0.08em', color: topBarMuted, padding: '4px 6px' }}
+          title="Revision timeline"
+        >
+          History{(letter.snapshots?.length ?? 0) > 0 ? ` (${letter.snapshots!.length})` : ''}
         </button>
 
         <span style={{ flex: 1 }} />
@@ -742,46 +868,52 @@ export function LetterView({
               borderRadius: 999,
               padding: '3px 10px',
               fontSize: 10.5,
-              color: isFullPaper && !isDark ? '#23201c' : '#f0daa6',
+              color: topBarInk,
             }}
           >
             Skip
           </button>
         )}
 
-        <span className="font-ui" style={{ fontSize: 11, opacity: 0.62, fontVariantNumeric: 'tabular-nums' }}>
+        <button
+          type="button"
+          onClick={() => setShowMarginPanel((s) => !s)}
+          className="font-ui"
+          style={{ background: 'none', border: 'none', fontSize: 10.5, letterSpacing: '0.06em', color: marginNotes.length > 0 ? redHex : topBarMuted, padding: '4px 6px' }}
+          title="Add or view margin notes"
+        >
+          Notes{marginNotes.length > 0 ? ` (${marginNotes.length})` : ''}
+        </button>
+
+        <span className="font-ui" style={{ fontSize: 11, opacity: 0.6, fontVariantNumeric: 'tabular-nums' }}>
           {charCount.toLocaleString()}
           {settings.puristMode ? ` / ${PURIST_CHAR_LIMIT}` : ` · p.${pageCountEstimate}`}
         </span>
 
-        {/* Toggle between spacious Full Paper and Framed Desk view */}
         <button
           type="button"
           onClick={() => onUpdateSettings({ writingView: isFullPaper ? 'desk' : 'full' })}
           className="font-ui"
           title={isFullPaper ? 'Zoom out to framed desk view' : 'Expand to full-bleed paper'}
-          style={{
-            background: 'none',
-            border: `1px solid ${topBarDivider}`,
-            borderRadius: 999,
-            padding: '4px 10px',
-            fontSize: 10.5,
-            letterSpacing: '0.06em',
-            color: topBarMuted,
-          }}
+          style={{ background: 'none', border: `1px solid ${topBarDivider}`, borderRadius: 999, padding: '4px 10px', fontSize: 10.5, letterSpacing: '0.06em', color: topBarMuted }}
         >
           {isFullPaper ? 'Desk view' : 'Full paper'}
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenShortcuts}
+          className="font-ui"
+          title="Keyboard & voice shortcuts (?)"
+          style={{ background: 'none', border: `1px solid ${topBarDivider}`, borderRadius: '50%', width: 24, height: 24, fontSize: 11, color: topBarMuted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          ?
         </button>
 
         <EclipseButton darkMode={isDark} onTrigger={onToggleDarkMode} onLightPaper={isFullPaper} />
 
         <div style={{ position: 'relative' }}>
-          <button
-            type="button"
-            onClick={() => setOpenMenu((m) => (m === 'share' ? null : 'share'))}
-            style={{ ...dockIconBtn, opacity: 0.88 }}
-            title="Export sheet"
-          >
+          <button type="button" onClick={() => setOpenMenu((m) => (m === 'share' ? null : 'share'))} style={{ ...dockIconBtn, opacity: 0.88 }} title="Export sheet">
             <IconShare size={15} />
           </button>
           {openMenu === 'share' && (
@@ -791,12 +923,12 @@ export function LetterView({
                 position: 'absolute',
                 right: 0,
                 top: 34,
-                minWidth: 215,
+                minWidth: 242,
                 borderRadius: 8,
                 padding: 6,
-                background: 'rgba(26,22,20,0.96)',
+                background: 'rgba(26,22,20,0.97)',
                 border: '1px solid rgba(212,180,115,0.28)',
-                boxShadow: '0 14px 32px rgba(0,0,0,0.5)',
+                boxShadow: '0 14px 32px rgba(0,0,0,0.52)',
                 color: '#efe8db',
               }}
             >
@@ -804,8 +936,11 @@ export function LetterView({
                 { label: 'Copy plain text', run: async () => { const ok = await copyText(letterPlainText(letter)); showFlash(ok ? 'Copied text' : 'Copy blocked'); setOpenMenu(null); } },
                 { label: 'Copy Markdown', run: async () => { const ok = await copyText(letterToMarkdown(letter)); showFlash(ok ? 'Copied Markdown' : 'Copy blocked'); setOpenMenu(null); } },
                 { label: 'Download Markdown (.md)', run: () => { downloadMarkdown(letter); setOpenMenu(null); showFlash('Downloaded .md'); } },
-                { label: 'Save as Image (PNG)…', run: () => void handleExportPNG(false) },
-                { label: 'Save for Stories (1080×1920)…', run: () => void handleExportPNG(true) },
+                { label: 'Copy PNG Card (with Platen)', run: () => void handleCopyPNG() },
+                { label: 'Save 4:5 Card PNG (with Platen)…', run: () => void handleExportPNG('card-4x5') },
+                { label: 'Save 16:9 Card PNG (with Platen)…', run: () => void handleExportPNG('card-16x9') },
+                { label: 'Save Story 9:16 PNG (with Platen)…', run: () => void handleExportPNG('story') },
+                { label: 'Save full sheet PNG…', run: () => void handleExportPNG('sheet') },
                 { label: 'Print / Save as PDF…', run: () => { setOpenMenu(null); printLetter(); } },
               ].map((item) => (
                 <button
@@ -823,7 +958,7 @@ export function LetterView({
         </div>
       </header>
 
-      {/* Main Drafting Machine Stage: full-bleed paper (default) or framed sheet on walnut desk */}
+      {/* Main Writing Stage */}
       <div
         style={{
           position: 'relative',
@@ -842,58 +977,19 @@ export function LetterView({
         <div
           key={letter.id}
           className="sheet-roll-in"
-          style={{
-            position: 'relative',
-            width: '100%',
-            maxWidth: isFullPaper ? '100%' : 816,
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-          }}
+          style={{ position: 'relative', width: '100%', maxWidth: isFullPaper ? '100%' : 816, height: '100%', display: 'flex', flexDirection: 'column' }}
         >
-          {/* Backing finished sheets (framed Desk view only) */}
           {!isFullPaper && (
             <>
-              <div
-                className="no-print"
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  inset: '6px -8px 26px -10px',
-                  borderRadius: 3,
-                  background: isDark ? '#1a171e' : '#cfc5b2',
-                  transform: 'rotate(-1.1deg)',
-                  boxShadow: '0 18px 36px rgba(0,0,0,0.44)',
-                  pointerEvents: 'none',
-                }}
-              />
-              <div
-                className="no-print"
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  inset: '4px 10px 26px 8px',
-                  borderRadius: 3,
-                  background: isDark ? '#211d26' : '#ddd4c3',
-                  transform: 'rotate(0.8deg)',
-                  boxShadow: '0 14px 28px rgba(0,0,0,0.34)',
-                  pointerEvents: 'none',
-                }}
-              />
+              <div className="no-print" aria-hidden="true" style={{ position: 'absolute', inset: '6px -8px 26px -10px', borderRadius: 3, background: isDark ? '#1a171e' : '#cfc5b2', transform: 'rotate(-1.1deg)', boxShadow: '0 18px 36px rgba(0,0,0,0.44)', pointerEvents: 'none' }} />
+              <div className="no-print" aria-hidden="true" style={{ position: 'absolute', inset: '4px 10px 26px 8px', borderRadius: 3, background: isDark ? '#211d26' : '#ddd4c3', transform: 'rotate(0.8deg)', boxShadow: '0 14px 28px rgba(0,0,0,0.34)', pointerEvents: 'none' }} />
             </>
           )}
 
-          {/* Cotton Sheet viewport (threads directly into the Brass Platen below!) */}
           <div
             ref={sheetRef}
             className={isFullPaper ? '' : `drafting-sheet ${isDark ? 'dark-sheet' : ''}`}
-            style={{
-              position: 'relative',
-              flex: 1,
-              minHeight: 0,
-              borderRadius: isFullPaper ? 0 : '3px 3px 0 0',
-              overflow: 'visible',
-            }}
+            style={{ position: 'relative', flex: 1, minHeight: 0, borderRadius: isFullPaper ? 0 : '3px 3px 0 0', overflow: 'visible' }}
           >
             {!isFullPaper && <FastenerMark fastener={settings.fastener} dark={isDark} />}
 
@@ -901,15 +997,53 @@ export function LetterView({
               tone={letter.style.paper}
               darkMode={isDark}
               ruling={settings.paperRuling}
-              style={{
-                position: 'relative',
-                width: '100%',
-                height: '100%',
-                borderRadius: isFullPaper ? 0 : '3px 3px 0 0',
-                overflow: 'hidden',
-              }}
+              style={{ position: 'relative', width: '100%', height: '100%', borderRadius: isFullPaper ? 0 : '3px 3px 0 0', overflow: 'hidden' }}
             >
               <VerticalMarginRuler progress={scrollProgress} dark={isDark} pageNum={pageCountEstimate} />
+
+              {/* Right-gutter live Margin Notes on wide full-paper screens */}
+              {showGutter && (
+                <aside
+                  className="no-print"
+                  aria-label="Margin notes"
+                  style={{
+                    position: 'absolute',
+                    right: 26,
+                    top: 108,
+                    width: 190,
+                    zIndex: 8,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 14,
+                  }}
+                >
+                  {marginNotes.map((n, i) => (
+                    <div
+                      key={n.id}
+                      style={{
+                        position: 'relative',
+                        transform: `rotate(${i % 2 === 0 ? -1.4 : 1.1}deg)`,
+                        paddingLeft: 10,
+                        borderLeft: `2px solid ${n.color === 'red' ? redHex : `${inkHex}55`}`,
+                        color: n.color === 'red' ? redHex : inkHex,
+                        opacity: n.color === 'red' ? 0.85 : 0.65,
+                        fontSize: 11.5,
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      <div className="font-brand" style={{ fontStyle: 'italic' }}>{n.text}</div>
+                      <button
+                        type="button"
+                        onClick={() => deleteMarginNote(n.id)}
+                        title="Remove margin note"
+                        style={{ position: 'absolute', right: 0, top: -6, background: 'none', border: 'none', fontSize: 11, color: 'inherit', opacity: 0.45 }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </aside>
+              )}
 
               <div
                 ref={scrollRef}
@@ -923,28 +1057,19 @@ export function LetterView({
                   paddingTop: isFullPaper ? 74 : 44,
                   paddingBottom: 64,
                   paddingLeft: isFullPaper ? 'clamp(52px, 8vw, 112px)' : Math.max(58, marginCfg.px * 0.82),
-                  paddingRight: isFullPaper ? 'clamp(28px, 6vw, 88px)' : Math.max(40, marginCfg.px * 0.65),
+                  paddingRight: isFullPaper ? (showGutter ? 240 : 'clamp(28px, 6vw, 88px)') : Math.max(40, marginCfg.px * 0.65),
                   transform: feedBump ? 'translateY(-3px)' : 'translateY(0)',
                   transition: 'transform 0.14s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
-                <div style={{ maxWidth: isFullPaper ? 780 : undefined, margin: isFullPaper ? '0 auto' : undefined }}>
-                  {/* Folio Stamp Header */}
+                <div style={{ maxWidth: isFullPaper ? 760 : undefined, margin: isFullPaper ? '0 auto' : undefined }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
                     <FolioStamp date={letter.createdAt} folioNo={folioNo} dark={isDark} />
                     <button
                       type="button"
                       onClick={toggleRibbon}
                       className="font-ui no-print"
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        fontSize: 9.5,
-                        letterSpacing: '0.16em',
-                        textTransform: 'uppercase',
-                        color: currentRibbon === 'red' ? redHex : inkHex,
-                        opacity: 0.72,
-                      }}
+                      style={{ background: 'none', border: 'none', fontSize: 9.5, letterSpacing: '0.16em', textTransform: 'uppercase', color: currentRibbon === 'red' ? redHex : inkHex, opacity: 0.72 }}
                       title="Flip two-tone ribbon (Ctrl/Cmd + Shift + R)"
                     >
                       {currentRibbon === 'red' ? '● Red ribbon' : '● Black ribbon'}
@@ -961,21 +1086,12 @@ export function LetterView({
                           appendBlocks([{ id: uid(), kind: 'text', text: line }], true);
                         }}
                         className="font-brand no-print"
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          fontSize: 18,
-                          fontStyle: 'italic',
-                          color: inkHex,
-                          opacity: 0.56,
-                          textDecoration: 'underline',
-                          textDecorationStyle: 'dotted',
-                        }}
+                        style={{ background: 'none', border: 'none', fontSize: 18, fontStyle: 'italic', color: inkHex, opacity: 0.56, textDecoration: 'underline', textDecorationStyle: 'dotted' }}
                       >
                         Stuck? Borrow a first line
                       </button>
                       <div className="font-ui" style={{ marginTop: 22, fontSize: 12, color: inkHex, opacity: 0.4 }}>
-                        Just start typing anywhere, or hold Space to speak…
+                        Start typing, paste Markdown, press /, or hold Space to speak…
                       </div>
                     </div>
                   ) : (
@@ -1002,6 +1118,9 @@ export function LetterView({
                           onUpdate={(next) => updateBlock(block.id, next)}
                           onDelete={() => deleteBlock(block.id)}
                           onMove={(dir) => moveBlock(idx, dir)}
+                          onTextEditCommit={handleTextEditCommit}
+                          onDragStart={(from) => { dragFromRef.current = from; }}
+                          onDrop={handleDropBlock}
                           onVoiceEdit={(target) => {
                             setVoiceEditTarget(target);
                             setShowTextDock(true);
@@ -1011,48 +1130,28 @@ export function LetterView({
                     ))
                   )}
 
-                  {/* Live graphite "pencil" draft */}
                   {speech.interim && (
-                    <p
-                      className="font-type"
-                      aria-live="polite"
-                      style={{
-                        margin: '6px 0 0',
-                        fontSize: baseFontSize,
-                        lineHeight: 1.56,
-                        color: inkHex,
-                        opacity: 0.46,
-                        fontStyle: 'italic',
-                        whiteSpace: 'pre-wrap',
-                      }}
-                    >
+                    <p className="font-type" aria-live="polite" style={{ margin: '6px 0 0', fontSize: baseFontSize, lineHeight: 1.56, color: inkHex, opacity: 0.46, fontStyle: 'italic', whiteSpace: 'pre-wrap' }}>
                       {speech.interim}
                       <span ref={endRef} />
                     </p>
                   )}
 
-                  {/* Active cursor anchor tracked by the brass sighting shoe on the platen */}
                   {!speech.interim && (
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minHeight: 24, marginTop: 2 }}>
                       <span
                         ref={endRef}
                         className={listeningOrBusy ? undefined : 'cursor-blink'}
-                        style={{
-                          display: 'inline-block',
-                          width: 2,
-                          height: baseFontSize * 1.12,
-                          background: currentRibbon === 'red' ? redHex : isDark ? '#d4b473' : '#23201c',
-                        }}
+                        style={{ display: 'inline-block', width: 2, height: baseFontSize * 1.12, background: currentRibbon === 'red' ? redHex : isDark ? '#d4b473' : '#23201c' }}
                       />
-                      {listeningOrBusy && (
+                      {(listeningOrBusy || speech.statusNote) && (
                         <span className="font-ui no-print" aria-live="polite" style={{ fontSize: 11, letterSpacing: '0.08em', color: redHex }}>
-                          {speech.transcribing ? 'Transcribing…' : composingAI ? 'Setting type…' : 'Listening in graphite…'}
+                          {speech.statusNote || (speech.transcribing ? 'Transcribing…' : composingAI ? 'Setting type…' : 'Listening in graphite…')}
                         </span>
                       )}
                     </div>
                   )}
 
-                  {/* Blind-embossed crescent watermark */}
                   <div style={{ marginTop: 48, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, pointerEvents: 'none', userSelect: 'none' }}>
                     <svg width="18" height="18" viewBox="0 0 24 24" className={`embossed-mark ${isDark ? 'dark' : ''}`} aria-hidden="true">
                       <path d="M12 3a9 9 0 1 0 0 18 6.8 6.8 0 1 1 0-18z" fill="currentColor" />
@@ -1066,7 +1165,6 @@ export function LetterView({
             </PaperSurface>
           </div>
 
-          {/* THE HERO MACHINE: Precision Brass Platen, Twin Spools, Visible Woven Two-Tone Ribbon & Sliding Guide */}
           <PlatenMechanism
             cursorXPercent={cursorXPercent}
             ribbonMode={currentRibbon}
@@ -1081,24 +1179,120 @@ export function LetterView({
         </div>
       </div>
 
-      {/* Voice Edit diff preview */}
-      {voiceEditDiff && (
+      {/* Margin Notes editor popover */}
+      {showMarginPanel && (
         <div
           className="no-print fade-in-up"
           style={{
             position: 'fixed',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            top: 64,
-            zIndex: 35,
-            width: 'min(520px, 92vw)',
+            right: 22,
+            top: 60,
+            width: 'min(320px, 90vw)',
+            zIndex: 38,
             padding: 16,
             borderRadius: 10,
             background: '#1c1816',
-            border: '1px solid rgba(212,180,115,0.4)',
+            border: '1px solid rgba(212,180,115,0.34)',
             boxShadow: '0 18px 40px rgba(0,0,0,0.55)',
             color: '#efe8db',
           }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+            <span className="font-ui" style={{ fontSize: 10.5, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#d4b473' }}>
+              Margin notes
+            </span>
+            <button type="button" onClick={() => setShowMarginPanel(false)} style={{ background: 'none', border: 'none', color: '#efe8db', opacity: 0.7 }}>
+              <IconClose size={14} />
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+            <input
+              autoFocus
+              value={newMarginNote}
+              onChange={(e) => setNewMarginNote(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && newMarginNote.trim()) {
+                  addMarginNote(newMarginNote, 'red');
+                  setNewMarginNote('');
+                }
+              }}
+              placeholder="Pin a side thought…"
+              className="font-ui"
+              style={{ flex: 1, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(212,180,115,0.22)', borderRadius: 6, padding: '6px 8px', fontSize: 12, color: '#efe8db', outline: 'none' }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!newMarginNote.trim()) return;
+                addMarginNote(newMarginNote, 'red');
+                setNewMarginNote('');
+              }}
+              className="font-ui"
+              style={{ padding: '6px 10px', borderRadius: 6, border: 'none', background: '#b84a32', color: '#fff', fontSize: 11.5 }}
+            >
+              Pin
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 220, overflowY: 'auto' }}>
+            {marginNotes.length === 0 ? (
+              <div className="font-ui" style={{ fontSize: 11, opacity: 0.55 }}>Say &ldquo;margin note: …&rdquo; or add one above.</div>
+            ) : (
+              marginNotes.map((n) => (
+                <div key={n.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', borderLeft: '2px solid #e0765a', paddingLeft: 8, fontSize: 12 }}>
+                  <span className="font-brand" style={{ flex: 1, fontStyle: 'italic' }}>{n.text}</span>
+                  <button type="button" onClick={() => deleteMarginNote(n.id)} style={{ background: 'none', border: 'none', color: '#efe8db', opacity: 0.5, fontSize: 12 }}>×</button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Auto-learning vocabulary suggestion chip */}
+      {vocabSuggestion && (
+        <div
+          className="no-print fade-in-up font-ui"
+          style={{
+            position: 'fixed',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            bottom: 146,
+            zIndex: 32,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '6px 14px',
+            borderRadius: 999,
+            background: '#1c1816',
+            border: '1px solid rgba(212,180,115,0.45)',
+            color: '#efe8db',
+            fontSize: 11.5,
+            boxShadow: '0 8px 20px rgba(0,0,0,0.45)',
+          }}
+        >
+          <span>Always spell &ldquo;{vocabSuggestion}&rdquo;?</span>
+          <button
+            type="button"
+            onClick={() => {
+              const cur = settings.speech.vocabulary.trim();
+              const next = cur ? `${cur}, ${vocabSuggestion}` : vocabSuggestion;
+              onUpdateSettings({ speech: { ...settings.speech, vocabulary: next } });
+              showFlash(`Added "${vocabSuggestion}" to vocabulary`);
+              setVocabSuggestion(null);
+            }}
+            style={{ background: '#d4b473', color: '#1a1612', border: 'none', borderRadius: 999, padding: '2px 10px', fontSize: 11, fontWeight: 600 }}
+          >
+            Add
+          </button>
+          <button type="button" onClick={() => setVocabSuggestion(null)} style={{ background: 'none', border: 'none', color: '#efe8db', opacity: 0.6 }}>×</button>
+        </div>
+      )}
+
+      {/* Voice Edit diff preview */}
+      {voiceEditDiff && (
+        <div
+          className="no-print fade-in-up"
+          style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', top: 64, zIndex: 35, width: 'min(520px, 92vw)', padding: 16, borderRadius: 10, background: '#1c1816', border: '1px solid rgba(212,180,115,0.4)', boxShadow: '0 18px 40px rgba(0,0,0,0.55)', color: '#efe8db' }}
         >
           <div className="font-ui" style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.14em', color: '#e0765a', marginBottom: 8 }}>
             Voice Edit · &ldquo;{voiceEditDiff.command}&rdquo;
@@ -1111,31 +1305,28 @@ export function LetterView({
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button type="button" onClick={() => { setVoiceEditDiff(null); setVoiceEditTarget(null); }} className="font-ui" style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid rgba(239,232,219,0.2)', background: 'none', fontSize: 12 }}>Discard</button>
-            <button type="button" onClick={() => { onUpdateLetter((prev) => ({ ...prev, blocks: prev.blocks.map((b) => (b.id === voiceEditDiff.before.id ? voiceEditDiff.after : b)) }), true); setVoiceEditDiff(null); setVoiceEditTarget(null); showFlash('Applied voice edit'); }} className="font-ui" style={{ padding: '6px 12px', borderRadius: 6, border: 'none', background: '#b84a32', color: '#fff', fontSize: 12 }}>Accept</button>
+            <button
+              type="button"
+              onClick={() => {
+                saveSnapshot(`Before voice edit: ${voiceEditDiff.command}`);
+                onUpdateLetter((prev) => ({ ...prev, blocks: prev.blocks.map((b) => (b.id === voiceEditDiff.before.id ? voiceEditDiff.after : b)) }), true);
+                setVoiceEditDiff(null);
+                setVoiceEditTarget(null);
+                showFlash('Applied voice edit');
+              }}
+              className="font-ui"
+              style={{ padding: '6px 12px', borderRadius: 6, border: 'none', background: '#b84a32', color: '#fff', fontSize: 12 }}
+            >
+              Accept
+            </button>
           </div>
         </div>
       )}
 
-      {/* Voice edit active banner */}
       {voiceEditTarget && !voiceEditDiff && (
         <div
           className="no-print fade-in-up"
-          style={{
-            position: 'fixed',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            bottom: showTextDock ? 148 : 92,
-            zIndex: 28,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '6px 14px',
-            borderRadius: 999,
-            background: '#b84a32',
-            color: '#fff6ee',
-            fontSize: 11.5,
-            boxShadow: '0 8px 20px rgba(0,0,0,0.4)',
-          }}
+          style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: showTextDock ? 148 : 92, zIndex: 28, display: 'inline-flex', alignItems: 'center', gap: 10, padding: '6px 14px', borderRadius: 999, background: '#b84a32', color: '#fff6ee', fontSize: 11.5, boxShadow: '0 8px 20px rgba(0,0,0,0.4)' }}
         >
           <IconSparkle size={13} />
           <span className="font-ui">Speak or type how to rewrite this block…</span>
@@ -1143,44 +1334,34 @@ export function LetterView({
         </div>
       )}
 
-      {/* Slash block palette */}
+      {/* Keyboard-navigable Slash Menu */}
       {showSlash && (
-        <div
-          className="no-print fade-in-up"
-          style={{
-            position: 'fixed',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            bottom: showTextDock ? 148 : 92,
-            zIndex: 30,
-            width: 'min(360px, 92vw)',
-            padding: 8,
-            borderRadius: 10,
-            background: 'rgba(26,22,20,0.96)',
-            border: '1px solid rgba(212,180,115,0.32)',
-            boxShadow: '0 14px 36px rgba(0,0,0,0.52)',
-            color: '#efe8db',
-          }}
-        >
-          {SLASH_OPTIONS.map((opt) => (
-            <button
-              key={opt.cmd}
-              type="button"
-              onClick={() => {
-                appendBlocks([opt.create()], false);
-                setShowSlash(false);
-              }}
-              style={{ width: '100%', display: 'flex', alignItems: 'baseline', gap: 10, padding: '7px 10px', borderRadius: 6, background: 'none', border: 'none', textAlign: 'left', color: '#efe8db' }}
-            >
-              <span className="font-ui" style={{ fontSize: 11.5, fontWeight: 600, color: '#e0765a', width: 68 }}>{opt.cmd}</span>
-              <span className="font-type" style={{ fontSize: 13.5 }}>{opt.label}</span>
-              <span className="font-ui" style={{ fontSize: 10.5, opacity: 0.55, marginLeft: 'auto' }}>{opt.desc}</span>
-            </button>
-          ))}
-        </div>
+        <SlashMenu
+          bottomPx={showTextDock ? 148 : 92}
+          onSelect={(block) => appendBlocks([block], false)}
+          onClose={() => setShowSlash(false)}
+        />
       )}
 
-      {/* Flash & error toast */}
+      {/* Revision History Timeline Drawer */}
+      {showHistory && (
+        <HistoryDrawer
+          snapshots={letter.snapshots ?? []}
+          currentBlocks={letter.blocks}
+          onSaveCheckpoint={(reason) => {
+            saveSnapshot(reason);
+            showFlash('Checkpoint saved');
+          }}
+          onRestore={(snap) => {
+            saveSnapshot('Before restore');
+            onUpdateLetter((prev) => ({ ...prev, blocks: snap.blocks }), true);
+            setShowHistory(false);
+            showFlash(`Restored "${snap.reason}"`);
+          }}
+          onClose={() => setShowHistory(false)}
+        />
+      )}
+
       {(flash || speech.error) && (
         <div
           className="no-print fade-in-up font-ui"
@@ -1208,27 +1389,10 @@ export function LetterView({
         </div>
       )}
 
-      {/* Optional typing strip (for slash commands / multiline paste / voice edit) */}
       {showTextDock && (
         <div
           className="no-print fade-in-up"
-          style={{
-            position: 'fixed',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            bottom: 88,
-            zIndex: 26,
-            width: 'min(580px, 92vw)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '8px 12px',
-            borderRadius: 10,
-            background: 'rgba(24,20,18,0.95)',
-            border: '1px solid rgba(212,180,115,0.32)',
-            boxShadow: '0 10px 28px rgba(0,0,0,0.45)',
-            color: '#efe8db',
-          }}
+          style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 88, zIndex: 26, width: 'min(580px, 92vw)', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 10, background: 'rgba(24,20,18,0.95)', border: '1px solid rgba(212,180,115,0.32)', boxShadow: '0 10px 28px rgba(0,0,0,0.45)', color: '#efe8db' }}
         >
           <textarea
             rows={1}
@@ -1240,7 +1404,7 @@ export function LetterView({
                 handleDockSubmit();
               }
             }}
-            placeholder={voiceEditTarget ? 'Type edit instruction…' : 'Paste paragraph or /title, /code, /table, /todo, /diagram…'}
+            placeholder={voiceEditTarget ? 'Type edit instruction…' : 'Paste Markdown or /title, /code, /table, /todo, /diagram…'}
             className="font-ui"
             style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', resize: 'none', fontSize: 12.5, color: '#efe8db' }}
           />
@@ -1255,25 +1419,9 @@ export function LetterView({
         </div>
       )}
 
-      {/* Anchored desk-edge mechanical dock + vintage round Talk keycap */}
-      <div
-        className="no-print"
-        style={{
-          position: 'fixed',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          bottom: 16,
-          zIndex: 27,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 14,
-        }}
-      >
-        <div
-          className={`desk-dock focus-fade ${chromeDimmed ? 'focus-dimmed' : ''}`}
-          style={{ position: 'relative' }}
-        >
-          {/* Two-tone Ribbon Lever */}
+      {/* Anchored bottom dock + round beveled vintage Talk keycap */}
+      <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 16, zIndex: 27, display: 'flex', alignItems: 'center', gap: 14 }} className="no-print">
+        <div className={`desk-dock focus-fade ${chromeDimmed ? 'focus-dimmed' : ''}`} style={{ position: 'relative' }}>
           <button
             type="button"
             onClick={toggleRibbon}
@@ -1310,12 +1458,7 @@ export function LetterView({
           <button type="button" style={dockIconBtn} onClick={cycleFastener} title="Cycle sheet fastener">
             <IconPaperclip size={14} />
           </button>
-          <button
-            type="button"
-            style={dockIconBtn}
-            onClick={() => setOpenMenu((m) => (m === 'paper' ? null : 'paper'))}
-            title="Daylight paper & ribbon wear"
-          >
+          <button type="button" style={dockIconBtn} onClick={() => setOpenMenu((m) => (m === 'paper' ? null : 'paper'))} title="Daylight paper & ribbon wear">
             <IconDoc size={14} />
           </button>
           <button
@@ -1328,21 +1471,7 @@ export function LetterView({
           </button>
 
           {openMenu === 'paper' && (
-            <div
-              className="fade-in-up"
-              style={{
-                position: 'absolute',
-                right: 0,
-                bottom: 50,
-                minWidth: 196,
-                borderRadius: 8,
-                padding: 8,
-                background: 'rgba(26,22,20,0.96)',
-                border: '1px solid rgba(212,180,115,0.32)',
-                boxShadow: '0 14px 32px rgba(0,0,0,0.52)',
-                color: '#efe8db',
-              }}
-            >
+            <div className="fade-in-up" style={{ position: 'absolute', right: 0, bottom: 50, minWidth: 196, borderRadius: 8, padding: 8, background: 'rgba(26,22,20,0.96)', border: '1px solid rgba(212,180,115,0.32)', boxShadow: '0 14px 32px rgba(0,0,0,0.52)', color: '#efe8db' }}>
               <div className="font-ui" style={{ fontSize: 9.5, letterSpacing: '0.14em', opacity: 0.55, padding: '2px 8px 4px', textTransform: 'uppercase' }}>Paper tone</div>
               {PAPER_TONES.filter((p) => p.id !== 'obsidian').map((p) => (
                 <button
@@ -1373,7 +1502,6 @@ export function LetterView({
           )}
         </div>
 
-        {/* Physical round vintage typewriter keycap (always crisp even when focus mode dims!) */}
         <button
           type="button"
           onClick={() => {
