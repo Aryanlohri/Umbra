@@ -18,7 +18,7 @@ import {
 } from '@/lib/store';
 import { soundEngine } from '@/lib/audio';
 import { DeskBackdrop } from './PaperChrome';
-import { InkSpreadEvent, InkSpreadOverlay, runNativeInkViewTransition } from './InkSpreadOverlay';
+import { InkSpreadEvent, InkSpreadOverlay } from './InkSpreadOverlay';
 import { StudioView } from './StudioView';
 import { LetterView } from './LetterView';
 import { MiniWidget } from './MiniWidget';
@@ -80,7 +80,6 @@ export default function UmbraApp() {
   const [letters, setLetters] = useState<UmbraLetter[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [inkEvent, setInkEvent] = useState<InkSpreadEvent | null>(null);
-  const [inkRimOnly, setInkRimOnly] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const inkSeqRef = useRef(0);
 
@@ -131,7 +130,7 @@ export default function UmbraApp() {
     });
   }, []);
 
-  // True DOM-inside-the-ink-blot View Transition with automatic Canvas wash fallback!
+  // Signature full-canvas liquid ink-spread dark mode flow
   const handleTriggerInkDarkMode = useCallback(
     (x: number, y: number, forcedTarget?: boolean) => {
       if (inkEvent) return;
@@ -140,18 +139,7 @@ export default function UmbraApp() {
       soundEngine.wake();
       soundEngine.play('ink');
       inkSeqRef.current += 1;
-      const evt: InkSpreadEvent = { id: inkSeqRef.current, x, y, targetDark };
-
-      const usedNative = runNativeInkViewTransition(evt, (dark) => {
-        setSettings((prev) => {
-          const next = { ...prev, darkMode: dark };
-          saveSettings(next);
-          return next;
-        });
-      });
-
-      setInkRimOnly(usedNative);
-      setInkEvent(evt);
+      setInkEvent({ id: inkSeqRef.current, x, y, targetDark });
     },
     [inkEvent, settings.darkMode],
   );
@@ -422,7 +410,6 @@ export default function UmbraApp() {
 
       <InkSpreadOverlay
         event={inkEvent}
-        rimOnly={inkRimOnly}
         onSwapTheme={handleInkSwap}
         onComplete={() => setInkEvent(null)}
       />
