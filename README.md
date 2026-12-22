@@ -1,5 +1,7 @@
 # Umbra
 
+[![CI](https://github.com/Aryanlohri/Umbra/actions/workflows/check.yml/badge.svg)](https://github.com/Aryanlohri/Umbra/actions/workflows/check.yml)
+
 **A warm, tactile drafting desk and voice typewriter for the browser.**  
 Speak your thoughts into live graphite pencil, watch them strike into ink above a precision brass platen roller, and drop obsidian ink across the page when dusk arrives.
 
@@ -19,10 +21,11 @@ No account. No Umbra server. Local-first by design.
   - **Sheet fasteners:** Brass clip · Binder clip · Cloth tape · Eclipse wax seal · Punched edge
   - **Daylight paper tones:** Cream · Ivory · Grey · Kraft · Airmail · Obsidian
   - **Diagonal window-blind shadow** and **auto-dim writing focus** (desk chrome quietly fades while you type or dictate)
-- **Stacked Card Tray:** Saved sheets fan out on the desk mat as tilted miniature paper cards with folio stamps (`NO. 01 · 22.12.26`), pinned state, and quick search.
+- **Stacked Card Tray:** Saved sheets fan out on the desk mat as tilted miniature paper cards with staggered entrance choreography, drifting backing sheets, folio stamps (`NO. 01 · 22.12.26`), pinned state, and quick search.
+- **Tactile Micro-Interactions:** Subtle cursor-tracking warm lamp glow across the desk mat, golden sighting-needle **strike sparks** on every keystroke, horizontal silk sheen sweep across the ribbon when flipping `BLK` ↔ `RED`, springy key/pill detents, crescent corona tilt on the **Ink / Dawn** toggle, bouncy checklist `[x]` and copy-check pops, hover-straightening margin notes, and shrinking hairline progress bars inside flash toasts — all honoring `prefers-reduced-motion`.
 
 ### Organic Ink-Spread Dark Mode
-Press the **Ink / Dawn** eclipse button in the top bar (or hit `Ctrl+Shift+D`) to watch a multi-lobed liquid obsidian ink blot bloom organically from the click point across the entire page — complete with capillary bleed, satellite droplets, wet meniscus sheen, and a synthesized wet-ink drop sound. Pressing **Dawn** clears the shadow back to daylight linen. Respects `prefers-reduced-motion`.
+Press the **Ink / Dawn** eclipse button in the top bar (or hit `Ctrl+Shift+D`) to watch the full-canvas multi-lobed liquid obsidian ink blot bloom organically from the click point across the entire viewport — complete with capillary bleed, satellite droplets, wet meniscus sheen, midpoint swap, soft paper absorption, and a synthesized wet-ink drop sound. Pressing **Dawn** clears the shadow back to daylight linen. Respects `prefers-reduced-motion`.
 
 ### Synthesized Mechanical Sound Engine
 Zero audio files to download — every sound is synthesized via Web Audio with 4 deterministic variations per sound:
@@ -47,7 +50,8 @@ Zero audio files to download — every sound is synthesized via Web Audio with 4
 - **Titles, prose, quotes, code blocks, tables, checklists & hand-drawn SVG diagrams** — plus **drag-and-drop block reordering** (`⋮⋮` grip), **smart Markdown paste** (Slack/Notion/GitHub → Umbra blocks), **gutter Margin Notes**, and a keyboard-navigable **`/` slash menu** (`↑` / `↓` / `Enter`).
 - **Custom sound packs:** Load your own recorded WAV/MP3 samples for `key`, `return`, and `bell` in **Desk → Machine sound**, or use the 3 synthesized machine profiles.
 - **Installable Offline PWA:** Includes `manifest.json`, eclipse SVG icon, and a shell-caching service worker (`sw.js`) so Umbra installs as a standalone frameless app window.
-- **Platen-framed Exports:** Copy plain text · Copy / Download **Markdown** (with GFM tables, Mermaid diagrams & margin notes) · **Copy PNG Card to clipboard** · Save **4:5**, **16:9**, **9:16 Stories** cards (with the Brass Platen roller rendered right beneath the sheet!) · Save full sheet PNG · **Print / Save as PDF** (`@media print` stylesheet).
+- **Zero-backend Shareable Links (`#s=...`):** Open the Export menu → **Copy share link** to compress the active sheet (deflate-raw via `CompressionStream` with base64url fallback) right into the URL hash fragment. Recipients open a clean read-only preview with one-click **Copy .md** or **Save copy to my desk** — nothing is ever uploaded to a server.
+- **Platen-framed Exports:** Copy share link · Copy plain text · Copy / Download **Markdown** (with GFM tables, Mermaid diagrams & margin notes) · **Copy PNG Card to clipboard** · Save **4:5**, **16:9**, **9:16 Stories** cards (with the Brass Platen roller rendered right beneath the sheet!) · Save full sheet PNG · **Print / Save as PDF** (`@media print` stylesheet).
 
 ---
 
@@ -68,13 +72,16 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-### Production build
+### Verify, test & build
 
 ```bash
-npx tsc --noEmit
+npm run typecheck
+npm test
 npm run build
 npm start
 ```
+
+Unit tests run via Node's native `node:test` runner (zero test-framework dependencies) and are verified automatically in GitHub Actions on every push and pull request to `main`.
 
 ### Optional: Enable Groq Whisper & AI Composition
 1. Open **Desk → Speech & AI**.
@@ -114,8 +121,13 @@ components/
   LetterView.tsx              # Active drafting sheet, direct typing, auto-dim focus & voice
   PlatenMechanism.tsx         # Rubber/brass platen roller, twin spools, fabric ribbon & guide
   InkSpreadOverlay.tsx        # Full-viewport Canvas liquid ink-bleed theme transition
-  PaperChrome.tsx             # Desk backdrop, cotton paper surface, fasteners & brass ruler
+  SharedSheetView.tsx         # Read-only preview for zero-backend #s=… share links
+  PaperChrome.tsx             # Desk backdrop, cursor lamp glow, paper surface & fasteners
   MiniWidget.tsx              # Corner 3×5 quick index card
+  SlashMenu.tsx               # Keyboard-navigable / block insert palette
+  HistoryDrawer.tsx           # Revision checkpoint timeline drawer
+  ShortcutSheet.tsx           # Keyboard & voice command reference overlay
+  MicTester.tsx               # Live microphone level calibration widget
   Icons.tsx                   # Crisp thin-stroke inline SVG icon set
   blocks/
     LetterBlockView.tsx       # Inline-editable blocks, ribbon ink & Carbon Copy raw toggle
@@ -124,11 +136,16 @@ lib/
   types.ts                    # Domain types, palettes, presets, Markdown helpers & welcome note
   store.ts                    # IndexedDB persistence with localStorage fallback & 30-day trash
   paper.ts                    # Seamless procedural cotton-paper grain generator
-  audio.ts                    # Multi-take Web Audio synthesizer & machine sound profiles
-  speech.ts                   # Pluggable Browser Speech & Whisper/MediaRecorder hook
+  audio.ts                    # Multi-take Web Audio synthesizer, profiles & custom sample loader
+  speech.ts                   # Pluggable Browser, Deepgram, Local Whisper & Groq/Ollama hook
+  commands.ts                 # Hands-free voice command parser & vocabulary learning detector
+  markdown.ts                 # Smart Markdown paste detection & block converter
   transcript.ts               # Hallucination/subtitle filters, prompt-echo guard & slash parser
   composer.ts                 # Structured LLM composer, fallback cooldown & Voice Edit Mode
   export.ts                   # Canvas PNG/Stories renderer, Markdown, print & JSON/notype import
+  share.ts                    # Zero-backend #s=… deflate/base64url share-link codec
+tests/
+  core.test.ts                # Native node:test unit suite for pure domain & codec modules
 ```
 
 ---
@@ -143,10 +160,15 @@ lib/
 
 ---
 
+## Roadmap
+
+1. **Web polish (current):** Full-canvas ink-spread dark mode, tactile micro-interactions, offline PWA, zero-backend `#s=…` share links, unit tests, and GitHub Actions CI.
+2. **Windows desktop app (next):** Package Umbra as a lightweight native Windows desktop wrapper (Tauri v2) with global push-to-talk hotkey, system tray quick-card, and native clipboard paste-into-cursor.
+
 ## Credits & Inspiration
 
 Inspired by the tactile analog spirit and open-source dictation safeguards of [notype](https://github.com/nishant-Tiwari24/notype) by Nishant Tiwari — reimagined around a lit drafting desk, bottom brass platen roller, visible two-tone ribbon, organic ink-spread dark mode, and a local-first TypeScript/Next.js architecture.
 
 ## License
 
-MIT
+[MIT](LICENSE)
