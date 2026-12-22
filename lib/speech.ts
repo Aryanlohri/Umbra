@@ -82,6 +82,66 @@ export function browserSpeechSupported(): boolean {
   return getSpeechCtor() !== null;
 }
 
+// Lazy singleton cache for on-device Whisper WebGPU/WASM pipeline (loaded ONLY when selected).
+type LocalPipeline = (audio: Float32Array, options?: { language?: string }) => Promise<{ text?: string }>;
+let localWhisperPipeline: LocalPipeline | null = null;
+
+async function decodeBlobTo16kPCM(blob: Blob): Promise<Float32Array> {
+  const buf = await blob.arrayBuffer();
+  const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ctx = new AC({ sampleRate: 16000 });
+  try {
+    const decoded = await ctx.decodeAudioData(buf);
+    if (decoded.numberOfChannels === 1) return decoded.getChannelData(0).slice();
+    const out = new Float32Array(decoded.length);
+    for (let c = 0; c < decoded.numberOfChannels; c++) {
+      const ch = decoded.getChannelData(c);
+      for (let i = 0; i < decoded.length; i++) out[i] += ch[i] / decoded.numberOfChannels;
+    }
+    return out;
+  } finally {
+    void ctx.close().catch(() => {});
+  }
+}
+
+async function transcribeWithLocalWhisper(
+  blob: Blob,
+  settings: SpeechSettings,
+  onStatus?: (msg: string) => void,
+): Promise<string> {
+  if (!localWhisperPipeline) {
+    onStatus?.('Loading local Whisper model (first run downloads ~40 MB)…');
+    const modUrl = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0';
+    // Runtime browser ESM import keeps bundle size zero when unused.
+    const tf = (await import(/* webpackIgnore: true */ modUrl)) as {
+      pipeline: (
+        task: string,
+        model: string,
+        opts?: { device?: string; progress_callback?: (info: { status?: string; progress?: number }) => void },
+      ) => Promise<LocalPipeline>;
+    };
+    const modelName = settings.transcriptionModel?.includes('/') ? settings.transcriptionModel : 'onnx-community/whisper-tiny.en';
+    const hasWebGPU = typeof navigator !== 'undefined' && 'gpu' in navigator;
+    try {
+      localWhisperPipeline = await tf.pipeline('automatic-speech-recognition', modelName, {
+        device: hasWebGPU ? 'webgpu' : 'wasm',
+        progress_callback: (info) => {
+          if (typeof info.progress === 'number') {
+            onStatus?.(`Downloading Whisper: ${Math.round(info.progress)}%`);
+          }
+        },
+      });
+    } catch {
+      localWhisperPipeline = await tf.pipeline('automatic-speech-recognition', modelName, { device: 'wasm' });
+    }
+  }
+  onStatus?.('Transcribing on-device…');
+  const pcm = await decodeBlobTo16kPCM(blob);
+  const langCode = settings.language ? settings.language.split('-')[0].trim().toLowerCase() : undefined;
+  const result = await localWhisperPipeline(pcm, langCode ? { language: langCode } : undefined);
+  return (result?.text ?? '').trim();
+}
+
 async function transcribeWithWhisper(audioBlob: Blob, settings: SpeechSettings): Promise<string> {
   if (audioBlob.size === 0) return '';
   if (audioBlob.size > MAX_AUDIO_BYTES) {
@@ -149,6 +209,7 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
   const [interim, setInterim] = useState('');
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const [statusNote, setStatusNote] = useState('');
   const [error, setError] = useState('');
   const [audioLevel, setAudioLevel] = useState(0);
   const [locked, setLocked] = useState(false);
@@ -160,15 +221,14 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
   onFinalRef.current = onFinal;
   onInterimRef.current = onInterim;
 
-  // Browser Web Speech refs
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const heldRef = useRef(false);
   const interimRef = useRef('');
   const restartCountRef = useRef(0);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // MediaRecorder / Whisper refs
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const meterRafRef = useRef<number | null>(null);
@@ -208,13 +268,12 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
         analyser.getByteFrequencyData(buf);
         let sum = 0;
         for (let i = 0; i < buf.length; i++) sum += buf[i];
-        const avg = sum / buf.length / 255;
-        setAudioLevel(Math.min(1, avg * 2.8));
+        setAudioLevel(Math.min(1, (sum / buf.length / 255) * 2.8));
         meterRafRef.current = requestAnimationFrame(tick);
       };
       meterRafRef.current = requestAnimationFrame(tick);
     } catch {
-      // Optional visual meter; ignore if blocked.
+      // Optional meter.
     }
   }, []);
 
@@ -222,6 +281,17 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
     if (streamRef.current) {
       for (const track of streamRef.current.getTracks()) track.stop();
       streamRef.current = null;
+    }
+    if (wsRef.current) {
+      try {
+        if (wsRef.current.readyState === WebSocket.OPEN) {
+          wsRef.current.send(JSON.stringify({ type: 'CloseStream' }));
+        }
+        wsRef.current.close();
+      } catch {
+        // Ignore close errors.
+      }
+      wsRef.current = null;
     }
     stopMeter();
   }, [stopMeter]);
@@ -232,7 +302,7 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
       heldRef.current = false;
       setLocked(false);
       setListening(false);
-      setError('This browser has no built-in speech API. Switch to Groq Whisper in Desk → Speech & AI, or use Chrome / Edge.');
+      setError('This browser lacks built-in speech recognition. Switch to Deepgram, Groq Whisper, or Local Whisper in Desk → Speech & AI.');
       return;
     }
 
@@ -262,13 +332,13 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
       heldRef.current = false;
       setLocked(false);
       setListening(false);
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        setError('Allow microphone access in your browser, then try again.');
-      } else if (e.error === 'network') {
-        setError('Browser speech needs internet access. Check connection or switch provider.');
-      } else {
-        setError(`Speech recognition error: ${e.error}`);
-      }
+      setError(
+        e.error === 'not-allowed' || e.error === 'service-not-allowed'
+          ? 'Allow microphone access in your browser, then try again.'
+          : e.error === 'network'
+            ? 'Browser speech needs internet. Switch to Local Whisper for offline use.'
+            : `Speech recognition error: ${e.error}`,
+      );
     };
 
     r.onend = () => {
@@ -292,9 +362,7 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
       const delay = 250 * 2 ** restartCountRef.current;
       restartCountRef.current += 1;
       restartTimerRef.current = setTimeout(() => {
-        if (heldRef.current && !recRef.current) {
-          beginBrowser();
-        }
+        if (heldRef.current && !recRef.current) beginBrowser();
       }, delay);
     };
 
@@ -310,6 +378,88 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
       setError('Could not start speech recognition.');
     }
   }, [updateInterim]);
+
+  const beginDeepgramStream = useCallback(async () => {
+    const apiKey = settingsRef.current.apiKey.trim();
+    if (!apiKey) {
+      setError('Add your Deepgram API key in Desk → Speech & AI.');
+      heldRef.current = false;
+      setLocked(false);
+      return;
+    }
+    cancelledRef.current = false;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!heldRef.current || cancelledRef.current) {
+        for (const t of stream.getTracks()) t.stop();
+        return;
+      }
+      streamRef.current = stream;
+      startMeter(stream);
+
+      const params = new URLSearchParams({
+        model: 'nova-2',
+        smart_format: 'true',
+        interim_results: 'true',
+        punctuate: 'true',
+      });
+      const lang = settingsRef.current.language.trim();
+      if (lang) params.set('language', lang.split('-')[0]);
+
+      const ws = new WebSocket(`wss://api.deepgram.com/v1/listen?${params.toString()}`, ['token', apiKey]);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        const mime = ['audio/webm;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+        const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        recorderRef.current = recorder;
+        recorder.ondataavailable = (ev) => {
+          if (ev.data.size > 0 && ws.readyState === WebSocket.OPEN) {
+            ws.send(ev.data);
+          }
+        };
+        recorder.onstop = () => {
+          recorderRef.current = null;
+          releaseStream();
+          setListening(false);
+          updateInterim('');
+        };
+        recorder.start(220);
+        setListening(true);
+      };
+
+      ws.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(String(ev.data)) as {
+            is_final?: boolean;
+            channel?: { alternatives?: { transcript?: string }[] };
+          };
+          const transcript = data.channel?.alternatives?.[0]?.transcript ?? '';
+          if (!transcript) return;
+          if (data.is_final) {
+            updateInterim('');
+            onFinalRef.current(transcript.trim());
+          } else {
+            updateInterim(transcript);
+          }
+        } catch {
+          // Ignore malformed control frame.
+        }
+      };
+
+      ws.onerror = () => {
+        setError('Deepgram WebSocket failed. Verify your API key and network.');
+        releaseStream();
+        setListening(false);
+      };
+    } catch {
+      releaseStream();
+      heldRef.current = false;
+      setLocked(false);
+      setListening(false);
+      setError('Allow microphone access for streaming dictation.');
+    }
+  }, [releaseStream, startMeter, updateInterim]);
 
   const beginRecorder = useCallback(async () => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -329,8 +479,9 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
       streamRef.current = stream;
       startMeter(stream);
 
-      const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
-      const mimeType = mimeCandidates.find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m));
+      const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(
+        (m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m),
+      );
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       recorderRef.current = recorder;
 
@@ -349,11 +500,15 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
 
         setTranscribing(true);
         try {
-          const text = await transcribeWithWhisper(blob, settingsRef.current);
+          const text =
+            settingsRef.current.provider === 'local-whisper'
+              ? await transcribeWithLocalWhisper(blob, settingsRef.current, setStatusNote)
+              : await transcribeWithWhisper(blob, settingsRef.current);
           if (text) onFinalRef.current(text);
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Transcription failed.');
         } finally {
+          setStatusNote('');
           setTranscribing(false);
         }
       };
@@ -383,11 +538,13 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
       const mode = settingsRef.current.provider;
       if (mode === 'browser') {
         if (!recRef.current) beginBrowser();
+      } else if (mode === 'deepgram') {
+        if (!recorderRef.current) void beginDeepgramStream();
       } else {
         if (!recorderRef.current) void beginRecorder();
       }
     },
-    [beginBrowser, beginRecorder],
+    [beginBrowser, beginDeepgramStream, beginRecorder],
   );
 
   const stop = useCallback(() => {
@@ -401,7 +558,7 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
       try {
         recRef.current.stop();
       } catch {
-        // Already stopping.
+        // Ignore.
       }
     }
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
@@ -423,14 +580,12 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
       clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
     }
-    if (recRef.current) {
-      try {
-        recRef.current.abort();
-      } catch {
-        // Ignore abort errors.
-      }
-      recRef.current = null;
+    try {
+      recRef.current?.abort();
+    } catch {
+      // Ignore.
     }
+    recRef.current = null;
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       try {
         recorderRef.current.stop();
@@ -442,6 +597,7 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
     }
     setListening(false);
     setTranscribing(false);
+    setStatusNote('');
   }, [releaseStream, updateInterim]);
 
   const toggle = useCallback(() => {
@@ -457,7 +613,7 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
       try {
         recRef.current?.abort();
       } catch {
-        // Ignore cleanup abort.
+        // Ignore.
       }
       if (recorderRef.current && recorderRef.current.state !== 'inactive') {
         try {
@@ -474,6 +630,7 @@ export function useSpeech({ settings, onFinal, onInterim }: UseSpeechOptions) {
     interim,
     listening,
     transcribing,
+    statusNote,
     error,
     audioLevel,
     locked,
