@@ -1,8 +1,6 @@
 import {
-  CapsuleFinish,
   DiagramNode,
   LetterBlock,
-  RailFinish,
   UmbraLetter,
   createLetter,
   getEffectiveInkHex,
@@ -204,29 +202,41 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-/**
- * Renders the letter as a textured PNG (standard sheet or 1080×1920 Stories card)
- * using Canvas 2D with zero external dependencies.
- */
-export async function exportLetterPNG(
-  letter: UmbraLetter,
-  options: { stories?: boolean; capsuleFinish?: CapsuleFinish; railFinish?: RailFinish } = {},
-) {
-  const stories = Boolean(options.stories);
-  const fmt = getFormat(letter.format);
-  const paper = getPaper(letter.style.paper);
-  const inkHex = getEffectiveInkHex(letter.style);
-  const ribbon = getRibbon(letter.style.ribbon);
-  const scaleFactor = getScale(letter.style.scale).factor;
-  const marginCfg = getMargin(letter.style.margin);
+export type ExportPreset = 'sheet' | 'story' | 'card-4x5' | 'card-16x9';
 
-  const sheetScale = stories ? 1.52 : 2.5;
-  const sheetW = fmt.width * sheetScale;
-  const minSheetH = fmt.height * sheetScale;
-  const padX = Math.max(40, fmt.width * marginCfg.share) * sheetScale;
+export async function renderLetterBlob(
+  letter: UmbraLetter,
+  options: { stories?: boolean; preset?: ExportPreset; includePlaten?: boolean; darkMode?: boolean } = {},
+): Promise<Blob> {
+  const preset: ExportPreset = options.preset ?? (options.stories ? 'story' : 'sheet');
+  const isCard = preset !== 'sheet';
+  const includePlaten = options.includePlaten ?? isCard;
+  const effectiveLetter: UmbraLetter = options.darkMode
+    ? { ...letter, style: { ...letter.style, paper: 'obsidian' } }
+    : letter;
+
+  const fmt = getFormat(effectiveLetter.format);
+  const paper = getPaper(effectiveLetter.style.paper);
+  const inkHex = getEffectiveInkHex(effectiveLetter.style);
+  const ribbon = getRibbon(effectiveLetter.style.ribbon);
+  const scaleFactor = getScale(effectiveLetter.style.scale).factor;
+  const marginCfg = getMargin(effectiveLetter.style.margin);
+
+  const dims: Record<ExportPreset, { w: number; h: number }> = {
+    sheet: { w: fmt.width * 2.4, h: fmt.height * 2.4 },
+    story: { w: 1080, h: 1920 },
+    'card-4x5': { w: 1080, h: 1350 },
+    'card-16x9': { w: 1600, h: 900 },
+  };
+  const out = dims[preset];
+  const sheetScale =
+    preset === 'sheet' ? 2.4 : preset === 'story' ? 1.48 : preset === 'card-4x5' ? 1.38 : 1.7;
+  const sheetW = isCard ? Math.min(out.w * 0.84, fmt.width * sheetScale) : fmt.width * sheetScale;
+  const minSheetH = isCard ? Math.min(out.h * 0.72, fmt.height * sheetScale * 0.88) : fmt.height * sheetScale;
+  const padX = Math.max(38, fmt.width * marginCfg.share * 0.78) * (sheetW / (fmt.width * sheetScale)) * sheetScale;
   const contentW = sheetW - padX * 2;
-  const fontSize = Math.round(13 * scaleFactor * sheetScale);
-  const lineH = Math.round(fontSize * 1.58);
+  const fontSize = Math.round(13 * scaleFactor * (sheetW / fmt.width) * 0.82);
+  const lineH = Math.round(fontSize * 1.56);
 
   const typeFont = `'Courier Prime', Courier, monospace`;
   const uiFont = `'IBM Plex Mono', 'Courier Prime', monospace`;
@@ -235,63 +245,57 @@ export async function exportLetterPNG(
   const mctx = measureCanvas.getContext('2d')!;
   mctx.font = `${fontSize}px ${typeFont}`;
 
-  // First pass: measure needed height
-  let y = Math.round(78 * sheetScale);
-  for (const b of letter.blocks) {
-    if (b.kind === 'title') {
-      y += fontSize * 3.4;
-    } else if (b.kind === 'table') {
-      y += ((b.rows?.length ?? 0) + 1) * fontSize * 2.0 + fontSize * 1.2;
-    } else if (b.kind === 'checklist') {
-      y += Math.max(1, (b.items ?? []).length) * lineH + fontSize * 0.7;
-    } else if (b.kind === 'code') {
-      const codeLines = b.text.split('\n').length;
-      y += codeLines * fontSize * 1.45 + fontSize * 2.0;
-    } else if (b.kind === 'diagram') {
-      y += fontSize * 8.2;
-    } else {
+  let measuredY = Math.round(68 * sheetScale);
+  for (const b of effectiveLetter.blocks) {
+    if (b.kind === 'title') measuredY += fontSize * 3.2;
+    else if (b.kind === 'table') measuredY += ((b.rows?.length ?? 0) + 1) * fontSize * 2.0 + fontSize * 1.2;
+    else if (b.kind === 'checklist') measuredY += Math.max(1, (b.items ?? []).length) * lineH + fontSize * 0.7;
+    else if (b.kind === 'code') measuredY += b.text.split('\n').length * fontSize * 1.45 + fontSize * 1.8;
+    else if (b.kind === 'diagram') measuredY += fontSize * 7.8;
+    else {
       const lines = wrapCanvasText(mctx, b.text, b.kind === 'quote' ? contentW - fontSize * 2 : contentW);
-      y += lines.length * lineH + fontSize * 0.9;
+      measuredY += lines.length * lineH + fontSize * 0.9;
     }
   }
-  const sheetH = stories ? minSheetH : Math.max(minSheetH, y + 84 * sheetScale);
+  const sheetH = isCard ? minSheetH : Math.max(minSheetH, measuredY + 84 * sheetScale);
 
   const canvas = document.createElement('canvas');
-  if (stories) {
-    canvas.width = 1080;
-    canvas.height = 1920;
-  } else {
-    canvas.width = Math.round(sheetW);
-    canvas.height = Math.round(sheetH);
-  }
+  canvas.width = Math.round(isCard ? out.w : sheetW);
+  canvas.height = Math.round(isCard ? out.h : sheetH);
   const ctx = canvas.getContext('2d')!;
 
-  if (stories) {
-    const grad = ctx.createLinearGradient(0, 0, 0, 1920);
-    grad.addColorStop(0, '#22201e');
-    grad.addColorStop(1, '#121110');
+  const ox = isCard ? (out.w - sheetW) / 2 : 0;
+  const oy = isCard ? (out.h - sheetH) / 2 - (includePlaten ? 26 : 10) : 0;
+
+  if (isCard) {
+    const grad = ctx.createLinearGradient(0, 0, out.w, out.h);
+    grad.addColorStop(0, '#2a221c');
+    grad.addColorStop(1, '#14110f');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1080, 1920);
+    ctx.fillRect(0, 0, out.w, out.h);
+
+    // Backing sheet slightly askew underneath
     ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.45)';
-    ctx.shadowBlur = 42;
-    ctx.shadowOffsetY = 18;
-    const ox = (1080 - sheetW) / 2;
-    const oy = (1920 - sheetH) / 2 - 20;
-    ctx.fillStyle = paper.bg;
-    ctx.fillRect(ox, oy, sheetW, sheetH);
+    ctx.translate(ox + sheetW / 2, oy + sheetH / 2);
+    ctx.rotate(-0.018);
+    ctx.fillStyle = paper.dark ? '#1c1820' : '#d2c8b6';
+    ctx.shadowColor = 'rgba(0,0,0,0.48)';
+    ctx.shadowBlur = 34;
+    ctx.shadowOffsetY = 16;
+    ctx.fillRect(-sheetW / 2 - 8, -sheetH / 2 + 8, sheetW, sheetH);
     ctx.restore();
+
     ctx.save();
     ctx.beginPath();
-    ctx.rect((1080 - sheetW) / 2, (1920 - sheetH) / 2 - 20, sheetW, sheetH);
+    ctx.rect(ox, oy, sheetW, sheetH);
     ctx.clip();
-    ctx.translate((1080 - sheetW) / 2, (1920 - sheetH) / 2 - 20);
+    ctx.translate(ox, oy);
   }
 
-  // Background paper + grain texture
+  // Paper fill + grain texture
   ctx.fillStyle = paper.bg;
   ctx.fillRect(0, 0, sheetW, sheetH);
-  const grainImg = await loadImage(getPaperTextureUrl(letter.style.paper));
+  const grainImg = await loadImage(getPaperTextureUrl(effectiveLetter.style.paper));
   if (grainImg) {
     const pattern = ctx.createPattern(grainImg, 'repeat');
     if (pattern) {
@@ -300,7 +304,6 @@ export async function exportLetterPNG(
     }
   }
 
-  // Subtle side shading
   const edge = ctx.createLinearGradient(0, 0, sheetW, 0);
   edge.addColorStop(0, 'rgba(0,0,0,0.06)');
   edge.addColorStop(0.1, 'rgba(0,0,0,0)');
@@ -309,82 +312,8 @@ export async function exportLetterPNG(
   ctx.fillStyle = edge;
   ctx.fillRect(0, 0, sheetW, sheetH);
 
-  // Airmail border
-  if (letter.style.paper === 'airmail') {
-    const band = 9 * sheetScale * 0.7;
-    const step = 24 * sheetScale * 0.7;
-    const cols = ['#c73333', '#2e4d9e'];
-    for (let x = 0, i = 0; x < sheetW; x += step, i++) {
-      ctx.fillStyle = hexToRgba(cols[i % 2], 0.72);
-      ctx.fillRect(x, 0, step * 0.45, band);
-      ctx.fillRect(x, sheetH - band, step * 0.45, band);
-    }
-    for (let yy = 0, i = 0; yy < sheetH; yy += step, i++) {
-      ctx.fillStyle = hexToRgba(cols[i % 2], 0.72);
-      ctx.fillRect(0, yy, band, step * 0.45);
-      ctx.fillRect(sheetW - band, yy, band, step * 0.45);
-    }
-  }
-
-  // Red printed left margin rule
-  if (letter.style.printedMargin) {
-    const rx = Math.max(18 * sheetScale, padX - 18 * sheetScale);
-    ctx.fillStyle = 'rgba(191, 76, 76, 0.36)';
-    ctx.fillRect(rx, 0, 1.2 * sheetScale * 0.6, sheetH);
-    ctx.fillStyle = 'rgba(191, 76, 76, 0.2)';
-    ctx.fillRect(rx + 2.5 * sheetScale * 0.7, 0, 0.8 * sheetScale * 0.6, sheetH);
-  }
-
-  // Stamp mark in upper right
-  if (letter.stamp !== 'none') {
-    ctx.save();
-    ctx.translate(sheetW - 95 * sheetScale, 68 * sheetScale);
-    ctx.rotate(-0.11);
-    const stampColor = letter.stamp === 'waxSeal' ? '#9e141a' : letter.stamp === 'received' ? '#b32424' : '#263361';
-    ctx.strokeStyle = hexToRgba(stampColor, 0.65);
-    ctx.fillStyle = hexToRgba(stampColor, 0.65);
-    if (letter.stamp === 'waxSeal') {
-      ctx.beginPath();
-      ctx.arc(0, 0, 26 * sheetScale, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
-      ctx.lineWidth = 2 * sheetScale;
-      ctx.beginPath();
-      ctx.arc(0, 0, 18 * sheetScale, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#6b0a0f';
-      ctx.font = `italic ${22 * sheetScale}px 'EB Garamond', Georgia, serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('U', 0, 1);
-    } else if (letter.stamp === 'postmark') {
-      ctx.lineWidth = 1.5 * sheetScale;
-      ctx.beginPath();
-      ctx.arc(0, 0, 27 * sheetScale, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, 21 * sheetScale, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.font = `bold ${6.5 * sheetScale}px ${uiFont}`;
-      ctx.textAlign = 'center';
-      ctx.fillText('UMBRA', 0, -5 * sheetScale);
-      ctx.fillText(new Date(letter.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase(), 0, 5 * sheetScale);
-    } else {
-      ctx.lineWidth = 1.6 * sheetScale;
-      const label = letter.stamp === 'airMail' ? 'PAR AVION' : letter.stamp === 'firstClass' ? 'FIRST CLASS' : 'RECEIVED';
-      ctx.strokeRect(-42 * sheetScale, -16 * sheetScale, 84 * sheetScale, 32 * sheetScale);
-      ctx.font = `bold ${9 * sheetScale}px ${uiFont}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, 0, 0);
-    }
-    ctx.restore();
-  }
-
-  // Blocks
-  let cursorY = Math.round(78 * sheetScale);
-
-  for (const b of letter.blocks) {
+  let cursorY = Math.round(64 * sheetScale);
+  for (const b of effectiveLetter.blocks) {
     const blockInkHex = b.accent === 'red' ? (paper.dark ? '#e0765a' : '#b84a32') : inkHex;
     const blockInkBase = hexToRgba(blockInkHex, ribbon.base);
     if (b.kind === 'title') {
@@ -394,23 +323,22 @@ export async function exportLetterPNG(
       ctx.textAlign = 'center';
       const titleText = b.text.toUpperCase();
       ctx.fillText(titleText, sheetW / 2, cursorY + fontSize * 1.2);
-      ctx.fillStyle = hexToRgba(blockInkHex, 0.52);
+      ctx.fillStyle = hexToRgba(blockInkHex, 0.5);
       ctx.font = `${Math.round(fontSize * 0.9)}px ${typeFont}`;
-      const dashes = '–'.repeat(Math.max(4, Math.min(titleText.length + 2, 34)));
-      ctx.fillText(dashes, sheetW / 2, cursorY + fontSize * 2.15);
+      ctx.fillText('–'.repeat(Math.max(4, Math.min(titleText.length + 2, 34))), sheetW / 2, cursorY + fontSize * 2.1);
       ctx.restore();
-      cursorY += fontSize * 3.4;
+      cursorY += fontSize * 3.2;
     } else if (b.kind === 'code') {
       const codeLines = b.text.split('\n');
-      const boxH = codeLines.length * fontSize * 1.45 + fontSize * 1.3;
-      ctx.fillStyle = paper.dark ? 'rgba(255,255,255,0.04)' : 'rgba(30,28,26,0.045)';
+      const boxH = codeLines.length * fontSize * 1.45 + fontSize * 1.25;
+      ctx.fillStyle = paper.dark ? 'rgba(255,255,255,0.045)' : 'rgba(35,32,28,0.045)';
       ctx.fillRect(padX, cursorY, contentW, boxH);
       ctx.fillStyle = paper.dark ? '#d4b473' : '#8a6b32';
       ctx.fillRect(padX, cursorY, 3 * sheetScale, boxH);
       ctx.fillStyle = blockInkBase;
-      ctx.font = `${Math.round(fontSize * 0.88)}px ${uiFont}`;
+      ctx.font = `${Math.round(fontSize * 0.85)}px ${uiFont}`;
       codeLines.forEach((line, i) => {
-        ctx.fillText(line, padX + fontSize * 0.9, cursorY + fontSize * 1.05 + i * fontSize * 1.45);
+        ctx.fillText(line.slice(0, 72), padX + fontSize * 0.9, cursorY + fontSize * 1.05 + i * fontSize * 1.45);
       });
       cursorY += boxH + fontSize * 0.7;
     } else if (b.kind === 'table') {
@@ -429,7 +357,7 @@ export async function exportLetterPNG(
         cols.forEach((_, cIdx) => {
           const cx = padX + cIdx * colW;
           if (cIdx > 0) {
-            ctx.strokeStyle = hexToRgba(inkHex, 0.28);
+            ctx.strokeStyle = hexToRgba(inkHex, 0.25);
             ctx.beginPath();
             ctx.moveTo(cx, ry);
             ctx.lineTo(cx, ry + rowH);
@@ -438,9 +366,9 @@ export async function exportLetterPNG(
           ctx.fillStyle = rIdx === 0 ? blockInkBase : hexToRgba(inkHex, Math.max(0.65, ribbon.base - 0.04));
           ctx.font = `${rIdx === 0 ? 'bold ' : ''}${Math.round(fontSize * (rIdx === 0 ? 0.78 : 0.88))}px ${rIdx === 0 ? uiFont : typeFont}`;
           const cell = rIdx === 0 ? (row[cIdx] ?? '').toUpperCase() : row[cIdx] ?? '';
-          ctx.fillText(cell.slice(0, 36), cx + fontSize * 0.4, ry + rowH * 0.63);
+          ctx.fillText(cell.slice(0, 28), cx + fontSize * 0.4, ry + rowH * 0.63);
         });
-        ctx.strokeStyle = hexToRgba(inkHex, rIdx === 0 ? 0.65 : 0.25);
+        ctx.strokeStyle = hexToRgba(inkHex, rIdx === 0 ? 0.65 : 0.24);
         ctx.beginPath();
         ctx.moveTo(padX, ry + rowH);
         ctx.lineTo(padX + contentW, ry + rowH);
@@ -450,39 +378,38 @@ export async function exportLetterPNG(
     } else if (b.kind === 'checklist') {
       ctx.font = `${fontSize}px ${typeFont}`;
       for (const item of b.items ?? []) {
-        ctx.fillStyle = item.checked ? '#1f338c' : hexToRgba(inkHex, 0.55);
+        ctx.fillStyle = item.checked ? '#b84a32' : hexToRgba(inkHex, 0.55);
         ctx.fillText(item.checked ? '[x]' : '[ ]', padX, cursorY + fontSize);
         ctx.fillStyle = item.checked ? hexToRgba(inkHex, 0.55) : blockInkBase;
-        ctx.fillText(item.text, padX + fontSize * 2.4, cursorY + fontSize);
+        ctx.fillText(item.text.slice(0, 62), padX + fontSize * 2.4, cursorY + fontSize);
         cursorY += lineH;
       }
       cursorY += fontSize * 0.6;
     } else if (b.kind === 'diagram') {
-      const nodes = b.nodes ?? [];
+      const nodes = (b.nodes ?? []).slice(0, 4);
       const boxW = Math.min(contentW * 0.28, 120 * sheetScale);
-      const boxH = 42 * sheetScale;
-      const gap = Math.max(18 * sheetScale, (contentW - nodes.length * boxW) / Math.max(1, nodes.length - 1));
-      const rowY = cursorY + fontSize * 2.4;
-      const centres: { x: number; y: number }[] = [];
-      nodes.slice(0, 4).forEach((n, i) => {
-        const bx = padX + i * Math.min(boxW + gap, contentW / Math.max(1, nodes.slice(0, 4).length));
+      const boxH = 40 * sheetScale;
+      const step = contentW / Math.max(1, nodes.length);
+      const rowY = cursorY + fontSize * 2.0;
+      nodes.forEach((n, i) => {
+        const bx = padX + i * step + (step - boxW) / 2;
         ctx.strokeStyle = hexToRgba(inkHex, 0.78);
         ctx.lineWidth = 1.5;
         ctx.strokeRect(bx, rowY, boxW, boxH);
         ctx.fillStyle = blockInkBase;
         ctx.font = `${Math.round(fontSize * 0.72)}px ${typeFont}`;
         ctx.textAlign = 'center';
-        ctx.fillText(n.label.slice(0, 18), bx + boxW / 2, rowY + boxH * 0.58);
+        ctx.fillText(n.label.slice(0, 16), bx + boxW / 2, rowY + boxH * 0.58);
         ctx.textAlign = 'left';
-        centres.push({ x: bx + boxW, y: rowY + boxH / 2 });
-        if (i > 0) {
+        if (i < nodes.length - 1) {
+          const nextBx = padX + (i + 1) * step + (step - boxW) / 2;
           ctx.beginPath();
-          ctx.moveTo(centres[i - 1].x, centres[i - 1].y);
-          ctx.lineTo(bx, rowY + boxH / 2);
+          ctx.moveTo(bx + boxW, rowY + boxH / 2);
+          ctx.lineTo(nextBx, rowY + boxH / 2);
           ctx.stroke();
         }
       });
-      cursorY += fontSize * 7.8;
+      cursorY += fontSize * 7.4;
     } else if (b.kind === 'quote') {
       ctx.font = `italic ${fontSize}px 'Fraunces', Georgia, serif`;
       const lines = wrapCanvasText(ctx, b.text, contentW - fontSize * 2);
@@ -500,23 +427,89 @@ export async function exportLetterPNG(
     }
   }
 
-  // Embossed maker's mark at foot of sheet
-  ctx.fillStyle = paper.dark ? 'rgba(255,255,255,0.16)' : 'rgba(42,40,37,0.14)';
-  ctx.font = `500 ${Math.round(14 * sheetScale)}px 'EB Garamond', Georgia, serif`;
+  ctx.fillStyle = paper.dark ? 'rgba(212,180,115,0.28)' : 'rgba(35,32,28,0.18)';
+  ctx.font = `italic ${Math.round(13 * sheetScale)}px 'Fraunces', Georgia, serif`;
   ctx.textAlign = 'center';
-  ctx.fillText('umbra', sheetW / 2, sheetH - 26 * sheetScale);
+  ctx.fillText('umbra', sheetW / 2, sheetH - 22 * sheetScale);
 
-  if (stories) {
+  if (isCard) {
     ctx.restore();
-    ctx.fillStyle = 'rgba(236,231,220,0.42)';
-    ctx.font = `500 32px 'EB Garamond', Georgia, serif`;
+
+    // Paint the iconic Brass Platen Roller + Twin Spools + Two-Tone Ribbon directly beneath the card!
+    if (includePlaten) {
+      const py = oy + sheetH;
+      const ph = 42;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.58)';
+      ctx.shadowBlur = 22;
+      ctx.shadowOffsetY = 10;
+      const pGrad = ctx.createLinearGradient(0, py, 0, py + ph);
+      pGrad.addColorStop(0, '#191716');
+      pGrad.addColorStop(0.28, '#2d2926');
+      pGrad.addColorStop(1, '#0e0d0c');
+      ctx.fillStyle = pGrad;
+      ctx.fillRect(ox, py, sheetW, ph);
+      ctx.restore();
+
+      // Protruding brass knobs
+      ctx.fillStyle = '#c5a668';
+      ctx.fillRect(ox - 18, py + 7, 18, ph - 14);
+      ctx.fillRect(ox + sheetW, py + 7, 18, ph - 14);
+
+      // Visible two-tone woven ribbon band
+      ctx.fillStyle = '#1b1918';
+      ctx.fillRect(ox + 48, py + 15, sheetW - 96, 6);
+      ctx.fillStyle = '#b84a32';
+      ctx.fillRect(ox + 48, py + 21, sheetW - 96, 6);
+
+      // Twin brass spools
+      for (const sx of [ox + 28, ox + sheetW - 28]) {
+        ctx.beginPath();
+        ctx.arc(sx, py + ph / 2, 13, 0, Math.PI * 2);
+        ctx.fillStyle = '#141211';
+        ctx.fill();
+        ctx.strokeStyle = '#d4b473';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sx, py + ph / 2, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#e6cc93';
+        ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = 'rgba(212,180,115,0.48)';
+    ctx.font = `italic 24px 'Fraunces', Georgia, serif`;
     ctx.textAlign = 'center';
-    ctx.fillText('umbra', 540, 1855);
+    ctx.fillText('umbra', out.w / 2, out.h - 28);
   }
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('Could not export PNG.');
-  downloadBlob(blob, `${safeName(letterTitle(letter))}${stories ? '-story' : ''}.png`);
+  return blob;
+}
+
+export async function exportLetterPNG(
+  letter: UmbraLetter,
+  options: { stories?: boolean; preset?: ExportPreset; includePlaten?: boolean; darkMode?: boolean } = {},
+) {
+  const blob = await renderLetterBlob(letter, options);
+  const preset = options.preset ?? (options.stories ? 'story' : 'sheet');
+  downloadBlob(blob, `${safeName(letterTitle(letter))}-${preset}.png`);
+}
+
+export async function copyLetterPNG(
+  letter: UmbraLetter,
+  options: { preset?: ExportPreset; darkMode?: boolean } = {},
+): Promise<boolean> {
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return false;
+  try {
+    const blob = await renderLetterBlob(letter, { preset: options.preset ?? 'card-4x5', includePlaten: true, darkMode: options.darkMode });
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export { letterPlainText };
