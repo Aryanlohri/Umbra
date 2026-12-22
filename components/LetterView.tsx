@@ -165,6 +165,7 @@ export function LetterView({
   settingsRef.current = settings;
 
   const isDark = settings.darkMode;
+  const isFullPaper = settings.writingView !== 'desk';
   const effectiveStyle = isDark ? { ...letter.style, paper: 'obsidian' as const } : letter.style;
   const inkHex = getEffectiveInkHex(effectiveStyle);
   const redHex = isDark ? '#e0765a' : '#b84a32';
@@ -174,6 +175,9 @@ export function LetterView({
   const charCount = letterCharCount(letter);
   const pageCountEstimate = Math.max(1, Math.ceil(Math.max(1, charCount) / 1800));
   const currentRibbon = settings.ribbonInkMode;
+  const topBarInk = isFullPaper && !isDark ? '#23201c' : '#efe8db';
+  const topBarMuted = isFullPaper && !isDark ? 'rgba(35,32,28,0.72)' : 'rgba(239,232,219,0.78)';
+  const topBarDivider = isFullPaper && !isDark ? 'rgba(35,32,28,0.18)' : 'rgba(239,232,219,0.2)';
 
   const showFlash = useCallback((msg: string) => {
     setFlash(msg);
@@ -678,7 +682,7 @@ export function LetterView({
         />
       )}
 
-      {/* Slim top desk rail (auto-dims gently while writing!) */}
+      {/* Slim top desk rail (adaptive ink over full light paper, auto-dims gently while writing!) */}
       <header
         className={`no-print focus-fade ${chromeDimmed ? 'focus-dimmed' : ''}`}
         style={{
@@ -692,7 +696,8 @@ export function LetterView({
           alignItems: 'center',
           gap: 12,
           padding: '0 22px',
-          color: '#efe8db',
+          color: topBarInk,
+          transition: 'color 0.25s ease, opacity 0.6s ease',
         }}
       >
         <button
@@ -707,7 +712,7 @@ export function LetterView({
             border: 'none',
             fontSize: 11.5,
             letterSpacing: '0.08em',
-            color: 'rgba(239,232,219,0.8)',
+            color: topBarMuted,
             padding: '4px 6px',
           }}
           title="Back to tray (Esc)"
@@ -715,7 +720,7 @@ export function LetterView({
           <IconArrowLeft size={15} /> Tray
         </button>
 
-        <div style={{ width: 1, height: 15, background: 'rgba(239,232,219,0.2)' }} />
+        <div style={{ width: 1, height: 15, background: topBarDivider }} />
 
         <button type="button" onClick={onUndo} disabled={!canUndo} style={{ ...dockIconBtn, opacity: canUndo ? 0.85 : 0.25 }} title="Undo (Ctrl/Cmd + Z)">
           <IconUndo size={14} />
@@ -732,12 +737,12 @@ export function LetterView({
             onClick={stopReveal}
             className="font-ui"
             style={{
-              background: 'rgba(212,180,115,0.16)',
-              border: '1px solid rgba(212,180,115,0.35)',
+              background: isFullPaper && !isDark ? 'rgba(35,32,28,0.08)' : 'rgba(212,180,115,0.16)',
+              border: `1px solid ${isFullPaper && !isDark ? 'rgba(35,32,28,0.2)' : 'rgba(212,180,115,0.35)'}`,
               borderRadius: 999,
               padding: '3px 10px',
               fontSize: 10.5,
-              color: '#f0daa6',
+              color: isFullPaper && !isDark ? '#23201c' : '#f0daa6',
             }}
           >
             Skip
@@ -749,7 +754,26 @@ export function LetterView({
           {settings.puristMode ? ` / ${PURIST_CHAR_LIMIT}` : ` · p.${pageCountEstimate}`}
         </span>
 
-        <EclipseButton darkMode={isDark} onTrigger={onToggleDarkMode} />
+        {/* Toggle between spacious Full Paper and Framed Desk view */}
+        <button
+          type="button"
+          onClick={() => onUpdateSettings({ writingView: isFullPaper ? 'desk' : 'full' })}
+          className="font-ui"
+          title={isFullPaper ? 'Zoom out to framed desk view' : 'Expand to full-bleed paper'}
+          style={{
+            background: 'none',
+            border: `1px solid ${topBarDivider}`,
+            borderRadius: 999,
+            padding: '4px 10px',
+            fontSize: 10.5,
+            letterSpacing: '0.06em',
+            color: topBarMuted,
+          }}
+        >
+          {isFullPaper ? 'Desk view' : 'Full paper'}
+        </button>
+
+        <EclipseButton darkMode={isDark} onTrigger={onToggleDarkMode} onLightPaper={isFullPaper} />
 
         <div style={{ position: 'relative' }}>
           <button
@@ -799,7 +823,7 @@ export function LetterView({
         </div>
       </header>
 
-      {/* Main Drafting Machine Stage: framed sheet rising directly out of the Brass Platen! */}
+      {/* Main Drafting Machine Stage: full-bleed paper (default) or framed sheet on walnut desk */}
       <div
         style={{
           position: 'relative',
@@ -809,10 +833,10 @@ export function LetterView({
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'flex-end',
-          paddingTop: 58,
-          paddingLeft: 28,
-          paddingRight: 28,
-          paddingBottom: 94,
+          paddingTop: isFullPaper ? 0 : 58,
+          paddingLeft: isFullPaper ? 0 : 28,
+          paddingRight: isFullPaper ? 0 : 28,
+          paddingBottom: isFullPaper ? 82 : 94,
         }}
       >
         <div
@@ -821,53 +845,57 @@ export function LetterView({
           style={{
             position: 'relative',
             width: '100%',
-            maxWidth: 816,
+            maxWidth: isFullPaper ? '100%' : 816,
             height: '100%',
             display: 'flex',
             flexDirection: 'column',
           }}
         >
-          {/* Backing finished sheets peeking askew underneath the active machine */}
-          <div
-            className="no-print"
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              inset: '6px -8px 26px -10px',
-              borderRadius: 3,
-              background: isDark ? '#1a171e' : '#cfc5b2',
-              transform: 'rotate(-1.1deg)',
-              boxShadow: '0 18px 36px rgba(0,0,0,0.44)',
-              pointerEvents: 'none',
-            }}
-          />
-          <div
-            className="no-print"
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              inset: '4px 10px 26px 8px',
-              borderRadius: 3,
-              background: isDark ? '#211d26' : '#ddd4c3',
-              transform: 'rotate(0.8deg)',
-              boxShadow: '0 14px 28px rgba(0,0,0,0.34)',
-              pointerEvents: 'none',
-            }}
-          />
+          {/* Backing finished sheets (framed Desk view only) */}
+          {!isFullPaper && (
+            <>
+              <div
+                className="no-print"
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: '6px -8px 26px -10px',
+                  borderRadius: 3,
+                  background: isDark ? '#1a171e' : '#cfc5b2',
+                  transform: 'rotate(-1.1deg)',
+                  boxShadow: '0 18px 36px rgba(0,0,0,0.44)',
+                  pointerEvents: 'none',
+                }}
+              />
+              <div
+                className="no-print"
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: '4px 10px 26px 8px',
+                  borderRadius: 3,
+                  background: isDark ? '#211d26' : '#ddd4c3',
+                  transform: 'rotate(0.8deg)',
+                  boxShadow: '0 14px 28px rgba(0,0,0,0.34)',
+                  pointerEvents: 'none',
+                }}
+              />
+            </>
+          )}
 
-          {/* Framed Cotton Sheet viewport (threads directly into the Brass Platen below!) */}
+          {/* Cotton Sheet viewport (threads directly into the Brass Platen below!) */}
           <div
             ref={sheetRef}
-            className={`drafting-sheet ${isDark ? 'dark-sheet' : ''}`}
+            className={isFullPaper ? '' : `drafting-sheet ${isDark ? 'dark-sheet' : ''}`}
             style={{
               position: 'relative',
               flex: 1,
               minHeight: 0,
-              borderRadius: '3px 3px 0 0',
+              borderRadius: isFullPaper ? 0 : '3px 3px 0 0',
               overflow: 'visible',
             }}
           >
-            <FastenerMark fastener={settings.fastener} dark={isDark} />
+            {!isFullPaper && <FastenerMark fastener={settings.fastener} dark={isDark} />}
 
             <PaperSurface
               tone={letter.style.paper}
@@ -877,7 +905,7 @@ export function LetterView({
                 position: 'relative',
                 width: '100%',
                 height: '100%',
-                borderRadius: '3px 3px 0 0',
+                borderRadius: isFullPaper ? 0 : '3px 3px 0 0',
                 overflow: 'hidden',
               }}
             >
@@ -892,145 +920,147 @@ export function LetterView({
                   width: '100%',
                   height: '100%',
                   overflowY: 'auto',
-                  paddingTop: 44,
-                  paddingBottom: 56,
-                  paddingLeft: Math.max(58, marginCfg.px * 0.82),
-                  paddingRight: Math.max(40, marginCfg.px * 0.65),
+                  paddingTop: isFullPaper ? 74 : 44,
+                  paddingBottom: 64,
+                  paddingLeft: isFullPaper ? 'clamp(52px, 8vw, 112px)' : Math.max(58, marginCfg.px * 0.82),
+                  paddingRight: isFullPaper ? 'clamp(28px, 6vw, 88px)' : Math.max(40, marginCfg.px * 0.65),
                   transform: feedBump ? 'translateY(-3px)' : 'translateY(0)',
                   transition: 'transform 0.14s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
-                {/* Folio Stamp Header */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-                  <FolioStamp date={letter.createdAt} folioNo={folioNo} dark={isDark} />
-                  <button
-                    type="button"
-                    onClick={toggleRibbon}
-                    className="font-ui no-print"
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      fontSize: 9.5,
-                      letterSpacing: '0.16em',
-                      textTransform: 'uppercase',
-                      color: currentRibbon === 'red' ? redHex : inkHex,
-                      opacity: 0.72,
-                    }}
-                    title="Flip two-tone ribbon (Ctrl/Cmd + Shift + R)"
-                  >
-                    {currentRibbon === 'red' ? '● Red ribbon' : '● Black ribbon'}
-                  </button>
-                </div>
-
-                {letter.blocks.length === 0 && !speech.interim ? (
-                  <div style={{ paddingTop: 64, textAlign: 'center' }}>
+                <div style={{ maxWidth: isFullPaper ? 780 : undefined, margin: isFullPaper ? '0 auto' : undefined }}>
+                  {/* Folio Stamp Header */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+                    <FolioStamp date={letter.createdAt} folioNo={folioNo} dark={isDark} />
                     <button
                       type="button"
-                      onClick={() => {
-                        soundEngine.wake();
-                        const line = FIRST_LINES[Math.floor(Math.random() * FIRST_LINES.length)];
-                        appendBlocks([{ id: uid(), kind: 'text', text: line }], true);
-                      }}
-                      className="font-brand no-print"
+                      onClick={toggleRibbon}
+                      className="font-ui no-print"
                       style={{
                         background: 'none',
                         border: 'none',
-                        fontSize: 18,
-                        fontStyle: 'italic',
+                        fontSize: 9.5,
+                        letterSpacing: '0.16em',
+                        textTransform: 'uppercase',
+                        color: currentRibbon === 'red' ? redHex : inkHex,
+                        opacity: 0.72,
+                      }}
+                      title="Flip two-tone ribbon (Ctrl/Cmd + Shift + R)"
+                    >
+                      {currentRibbon === 'red' ? '● Red ribbon' : '● Black ribbon'}
+                    </button>
+                  </div>
+
+                  {letter.blocks.length === 0 && !speech.interim ? (
+                    <div style={{ paddingTop: 64, textAlign: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.wake();
+                          const line = FIRST_LINES[Math.floor(Math.random() * FIRST_LINES.length)];
+                          appendBlocks([{ id: uid(), kind: 'text', text: line }], true);
+                        }}
+                        className="font-brand no-print"
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          fontSize: 18,
+                          fontStyle: 'italic',
+                          color: inkHex,
+                          opacity: 0.56,
+                          textDecoration: 'underline',
+                          textDecorationStyle: 'dotted',
+                        }}
+                      >
+                        Stuck? Borrow a first line
+                      </button>
+                      <div className="font-ui" style={{ marginTop: 22, fontSize: 12, color: inkHex, opacity: 0.4 }}>
+                        Just start typing anywhere, or hold Space to speak…
+                      </div>
+                    </div>
+                  ) : (
+                    letter.blocks.map((block, idx) => (
+                      <React.Fragment key={block.id}>
+                        {settings.softPageBreaks && idx > 0 && idx % 6 === 0 && (
+                          <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '24px 0', opacity: 0.34 }}>
+                            <div style={{ flex: 1, borderTop: `1px dashed ${inkHex}` }} />
+                            <span className="font-ui" style={{ fontSize: 9.5, letterSpacing: '0.16em', color: inkHex }}>
+                              FOLIO {Math.floor(idx / 6) + 1}
+                            </span>
+                            <div style={{ flex: 1, borderTop: `1px dashed ${inkHex}` }} />
+                          </div>
+                        )}
+                        <LetterBlockView
+                          block={block}
+                          style={letter.style}
+                          darkMode={isDark}
+                          fontSize={baseFontSize}
+                          index={idx}
+                          total={letter.blocks.length}
+                          revealCount={activeReveal?.blockId === block.id ? activeReveal.count : undefined}
+                          canVoiceEdit={canUseLLM(settings.speech)}
+                          onUpdate={(next) => updateBlock(block.id, next)}
+                          onDelete={() => deleteBlock(block.id)}
+                          onMove={(dir) => moveBlock(idx, dir)}
+                          onVoiceEdit={(target) => {
+                            setVoiceEditTarget(target);
+                            setShowTextDock(true);
+                          }}
+                        />
+                      </React.Fragment>
+                    ))
+                  )}
+
+                  {/* Live graphite "pencil" draft */}
+                  {speech.interim && (
+                    <p
+                      className="font-type"
+                      aria-live="polite"
+                      style={{
+                        margin: '6px 0 0',
+                        fontSize: baseFontSize,
+                        lineHeight: 1.56,
                         color: inkHex,
-                        opacity: 0.56,
-                        textDecoration: 'underline',
-                        textDecorationStyle: 'dotted',
+                        opacity: 0.46,
+                        fontStyle: 'italic',
+                        whiteSpace: 'pre-wrap',
                       }}
                     >
-                      Stuck? Borrow a first line
-                    </button>
-                    <div className="font-ui" style={{ marginTop: 22, fontSize: 12, color: inkHex, opacity: 0.4 }}>
-                      Just start typing anywhere, or hold Space to speak…
-                    </div>
-                  </div>
-                ) : (
-                  letter.blocks.map((block, idx) => (
-                    <React.Fragment key={block.id}>
-                      {settings.softPageBreaks && idx > 0 && idx % 6 === 0 && (
-                        <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '24px 0', opacity: 0.34 }}>
-                          <div style={{ flex: 1, borderTop: `1px dashed ${inkHex}` }} />
-                          <span className="font-ui" style={{ fontSize: 9.5, letterSpacing: '0.16em', color: inkHex }}>
-                            FOLIO {Math.floor(idx / 6) + 1}
-                          </span>
-                          <div style={{ flex: 1, borderTop: `1px dashed ${inkHex}` }} />
-                        </div>
-                      )}
-                      <LetterBlockView
-                        block={block}
-                        style={letter.style}
-                        darkMode={isDark}
-                        fontSize={baseFontSize}
-                        index={idx}
-                        total={letter.blocks.length}
-                        revealCount={activeReveal?.blockId === block.id ? activeReveal.count : undefined}
-                        canVoiceEdit={canUseLLM(settings.speech)}
-                        onUpdate={(next) => updateBlock(block.id, next)}
-                        onDelete={() => deleteBlock(block.id)}
-                        onMove={(dir) => moveBlock(idx, dir)}
-                        onVoiceEdit={(target) => {
-                          setVoiceEditTarget(target);
-                          setShowTextDock(true);
+                      {speech.interim}
+                      <span ref={endRef} />
+                    </p>
+                  )}
+
+                  {/* Active cursor anchor tracked by the brass sighting shoe on the platen */}
+                  {!speech.interim && (
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minHeight: 24, marginTop: 2 }}>
+                      <span
+                        ref={endRef}
+                        className={listeningOrBusy ? undefined : 'cursor-blink'}
+                        style={{
+                          display: 'inline-block',
+                          width: 2,
+                          height: baseFontSize * 1.12,
+                          background: currentRibbon === 'red' ? redHex : isDark ? '#d4b473' : '#23201c',
                         }}
                       />
-                    </React.Fragment>
-                  ))
-                )}
+                      {listeningOrBusy && (
+                        <span className="font-ui no-print" aria-live="polite" style={{ fontSize: 11, letterSpacing: '0.08em', color: redHex }}>
+                          {speech.transcribing ? 'Transcribing…' : composingAI ? 'Setting type…' : 'Listening in graphite…'}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
-                {/* Live graphite "pencil" draft */}
-                {speech.interim && (
-                  <p
-                    className="font-type"
-                    aria-live="polite"
-                    style={{
-                      margin: '6px 0 0',
-                      fontSize: baseFontSize,
-                      lineHeight: 1.56,
-                      color: inkHex,
-                      opacity: 0.46,
-                      fontStyle: 'italic',
-                      whiteSpace: 'pre-wrap',
-                    }}
-                  >
-                    {speech.interim}
-                    <span ref={endRef} />
-                  </p>
-                )}
-
-                {/* Active cursor anchor tracked by the brass sighting shoe on the platen */}
-                {!speech.interim && (
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minHeight: 24, marginTop: 2 }}>
-                    <span
-                      ref={endRef}
-                      className={listeningOrBusy ? undefined : 'cursor-blink'}
-                      style={{
-                        display: 'inline-block',
-                        width: 2,
-                        height: baseFontSize * 1.12,
-                        background: currentRibbon === 'red' ? redHex : isDark ? '#d4b473' : '#23201c',
-                      }}
-                    />
-                    {listeningOrBusy && (
-                      <span className="font-ui no-print" aria-live="polite" style={{ fontSize: 11, letterSpacing: '0.08em', color: redHex }}>
-                        {speech.transcribing ? 'Transcribing…' : composingAI ? 'Setting type…' : 'Listening in graphite…'}
-                      </span>
-                    )}
+                  {/* Blind-embossed crescent watermark */}
+                  <div style={{ marginTop: 48, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, pointerEvents: 'none', userSelect: 'none' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" className={`embossed-mark ${isDark ? 'dark' : ''}`} aria-hidden="true">
+                      <path d="M12 3a9 9 0 1 0 0 18 6.8 6.8 0 1 1 0-18z" fill="currentColor" />
+                    </svg>
+                    <span className={`font-brand embossed-mark ${isDark ? 'dark' : ''}`} style={{ fontSize: 13.5, fontStyle: 'italic' }}>
+                      umbra
+                    </span>
                   </div>
-                )}
-
-                {/* Blind-embossed crescent watermark */}
-                <div style={{ marginTop: 48, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, pointerEvents: 'none', userSelect: 'none' }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" className={`embossed-mark ${isDark ? 'dark' : ''}`} aria-hidden="true">
-                    <path d="M12 3a9 9 0 1 0 0 18 6.8 6.8 0 1 1 0-18z" fill="currentColor" />
-                  </svg>
-                  <span className={`font-brand embossed-mark ${isDark ? 'dark' : ''}`} style={{ fontSize: 13.5, fontStyle: 'italic' }}>
-                    umbra
-                  </span>
                 </div>
               </div>
             </PaperSurface>
@@ -1045,6 +1075,7 @@ export function LetterView({
             listening={listeningOrBusy}
             audioLevel={speech.audioLevel}
             darkMode={isDark}
+            fullWidth={isFullPaper}
             onToggleRibbon={toggleRibbon}
           />
         </div>

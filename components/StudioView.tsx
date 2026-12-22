@@ -742,6 +742,16 @@ export function StudioView({
                     <div>
                       <h2 className="font-brand" style={{ margin: '0 0 10px', fontSize: 32, fontWeight: 400 }}>Typing &amp; Ribbon</h2>
                       <OptionStrip
+                        label="Writing view"
+                        dark={isDark}
+                        options={[
+                          { id: 'full', label: 'Full paper' },
+                          { id: 'desk', label: 'Framed desk' },
+                        ]}
+                        value={settings.writingView}
+                        onChange={(writingView) => onUpdateSettings({ writingView })}
+                      />
+                      <OptionStrip
                         label="Default ribbon ink"
                         dark={isDark}
                         options={[
