@@ -1,0 +1,224 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { detectVocabularyCorrection, parseMachineVoiceCommand } from '../lib/commands';
+import { looksLikeMarkdown, parseMarkdownToBlocks } from '../lib/markdown';
+import {
+  applyDeveloperSyntax,
+  echoesPrompt,
+  isWhisperHallucination,
+  parseSlashBlock,
+  shouldDistrustEmptyCleanup,
+  stripThinkTags,
+} from '../lib/transcript';
+import { parseComposedBlocks } from '../lib/composer';
+import { parseImportedLetters } from '../lib/export';
+import { decodeShareLetter, encodeShareLetter } from '../lib/share';
+import {
+  createLetter,
+  letterCharCount,
+  letterPlainText,
+  letterTitle,
+  letterToMarkdown,
+  uid,
+} from '../lib/types';
+
+describe('commands', () => {
+  it('parses ribbon, dark mode, undo/redo, new sheet, margin notes, and headings', () => {
+    assert.deepEqual(parseMachineVoiceCommand('red ribbon'), { type: 'ribbon', mode: 'red' });
+    assert.deepEqual(parseMachineVoiceCommand('switch to black ribbon.'), { type: 'ribbon', mode: 'black' });
+    assert.deepEqual(parseMachineVoiceCommand('drop ink'), { type: 'darkMode', targetDark: true });
+    assert.deepEqual(parseMachineVoiceCommand('clear eclipse!'), { type: 'darkMode', targetDark: false });
+    assert.deepEqual(parseMachineVoiceCommand('undo that'), { type: 'undo' });
+    assert.deepEqual(parseMachineVoiceCommand('redo'), { type: 'redo' });
+    assert.deepEqual(parseMachineVoiceCommand('fresh sheet'), { type: 'newSheet' });
+    assert.deepEqual(parseMachineVoiceCommand('margin note: call Sam on Friday'), {
+      type: 'marginNote',
+      text: 'call Sam on Friday',
+    });
+    assert.deepEqual(parseMachineVoiceCommand('new heading: Autumn Plan'), {
+      type: 'title',
+      text: 'Autumn Plan',
+    });
+    assert.equal(parseMachineVoiceCommand('just a normal spoken sentence'), null);
+  });
+
+  it('detects single-word vocabulary corrections cleanly', () => {
+    assert.equal(detectVocabularyCorrection('Meet Kuber tomorrow', 'Meet Kubera tomorrow'), 'Kubera');
+    assert.equal(detectVocabularyCorrection('one two', 'one two three'), null);
+    assert.equal(detectVocabularyCorrection('foo bar', 'baz qux'), null);
+  });
+});
+
+describe('markdown', () => {
+  it('detects Markdown structure and parses headings, code, tables, checklists, and quotes', () => {
+    const md = [
+      '# Field Notes',
+      '',
+      '> Silence sharpens ink.',
+      '',
+      '- [x] Draft intro',
+      '- [ ] Check margin bell',
+      '',
+      '```ts',
+      'export const ink = "obsidian";',
+      '```',
+      '',
+      '| Item | Status |',
+      '| --- | --- |',
+      '| Platen | Ready |',
+      '',
+      'Final paragraph line.',
+    ].join('\n');
+
+    assert.equal(looksLikeMarkdown(md), true);
+    assert.equal(looksLikeMarkdown('Plain conversational text.'), false);
+
+    const blocks = parseMarkdownToBlocks(md);
+    assert.equal(blocks.length, 6);
+    assert.equal(blocks[0].kind, 'title');
+    assert.equal(blocks[0].text, 'Field Notes');
+    assert.equal(blocks[1].kind, 'quote');
+    assert.equal(blocks[2].kind, 'checklist');
+    assert.equal(blocks[2].items?.[0].checked, true);
+    assert.equal(blocks[2].items?.[1].checked, false);
+    assert.equal(blocks[3].kind, 'code');
+    assert.equal(blocks[3].language, 'ts');
+    assert.equal(blocks[4].kind, 'table');
+    assert.deepEqual(blocks[4].columns, ['Item', 'Status']);
+    assert.deepEqual(blocks[4].rows, [['Platen', 'Ready']]);
+    assert.equal(blocks[5].kind, 'text');
+  });
+});
+
+describe('transcript guards & slash parser', () => {
+  it('filters Whisper silence hallucinations only when no_speech_prob supports it', () => {
+    assert.equal(isWhisperHallucination('Thank you for watching.', [{ no_speech_prob: 0.72 }]), true);
+    assert.equal(isWhisperHallucination('Thank you for watching.', [{ no_speech_prob: 0.02 }]), false);
+    assert.equal(isWhisperHallucination('Subtitles by the Amara.org community', [{ no_speech_prob: 0.5 }]), true);
+    assert.equal(isWhisperHallucination('Let us review the Q4 roadmap', [{ no_speech_prob: 0.9 }]), false);
+  });
+
+  it('strips think tags, catches prompt echoes, and distrusts empty cleanups of long input', () => {
+    assert.equal(stripThinkTags('<think>internal reasoning</think>Clean line.'), 'Clean line.');
+    const prompt = 'You turn a person spoken dictation into writing for a letter typed on a typewriter.';
+    assert.equal(echoesPrompt(prompt, 'short note', [prompt]), true);
+    assert.equal(echoesPrompt('Here is my clean short note.', 'short note', [prompt]), false);
+    assert.equal(shouldDistrustEmptyCleanup('a'.repeat(65)), true);
+    assert.equal(shouldDistrustEmptyCleanup('short'), false);
+  });
+
+  it('applies offline developer syntax and parses slash blocks', () => {
+    assert.equal(applyDeveloperSyntax('pass user underscore id with dash dash fix period'), 'pass user_id with --fix.');
+    assert.equal(parseSlashBlock('/title Evening Draft').kind, 'title');
+    assert.equal(parseSlashBlock('/code bash\ngit status').language, 'bash');
+    const diag = parseSlashBlock('/diagram\nDraft -> Review? -> Ship');
+    assert.equal(diag.kind, 'diagram');
+    assert.equal(diag.nodes?.length, 3);
+    assert.equal(diag.nodes?.[1].shape, 'diamond');
+    assert.equal(diag.edges?.length, 2);
+  });
+});
+
+describe('composer parser', () => {
+  it('parses structured LLM JSON pieces safely even with think tags and prose', () => {
+    const raw = `<think>plan</think>{"pieces":[
+      {"type":"title","text":"Release Checklist"},
+      {"type":"checklist","items":["[x] Typecheck","Build app"]},
+      {"type":"table","headers":["Col A","Col B"],"rows":[["1","2"]]},
+      {"type":"diagram","title":"Flow","nodes":[{"id":"a","label":"Mic","shape":"ellipse"},{"id":"b","label":"Ink","shape":"box"}],"edges":[{"from":"a","to":"b"}]}
+    ]}`;
+    const blocks = parseComposedBlocks(raw, 'original speech');
+    assert.ok(blocks);
+    assert.equal(blocks.length, 4);
+    assert.equal(blocks[0].rawTranscript, 'original speech');
+    assert.equal(blocks[1].items?.[0].checked, true);
+    assert.deepEqual(blocks[2].columns, ['Col A', 'Col B']);
+    assert.equal(blocks[3].nodes?.length, 2);
+    assert.equal(parseComposedBlocks('not json at all', 'speech'), null);
+  });
+});
+
+describe('types & export import helpers', () => {
+  it('computes title, plain text, char count, and Markdown with Mermaid and margin notes', () => {
+    const letter = createLetter();
+    letter.blocks = [
+      { id: uid(), kind: 'title', text: 'Autumn Memo' },
+      { id: uid(), kind: 'text', text: 'Hello world' },
+      {
+        id: uid(),
+        kind: 'diagram',
+        text: 'Pipeline',
+        nodes: [
+          { id: 'n0', label: 'Voice', shape: 'ellipse' },
+          { id: 'n1', label: 'Paper', shape: 'box' },
+        ],
+        edges: [{ from: 'n0', to: 'n1' }],
+      },
+    ];
+    letter.marginNotes = [{ id: uid(), text: 'Verify Friday', createdAt: letter.createdAt, color: 'red' }];
+
+    assert.equal(letterTitle(letter), 'Autumn Memo');
+    assert.ok(letterPlainText(letter).includes('AUTUMN MEMO'));
+    assert.ok(letterCharCount(letter) > 20);
+    const md = letterToMarkdown(letter);
+    assert.ok(md.includes('# Autumn Memo'));
+    assert.ok(md.includes('```mermaid'));
+    assert.ok(md.includes('Margin note:* Verify Friday'));
+  });
+
+  it('imports both native Umbra JSON backups and notype pages.json files', () => {
+    const native = createLetter();
+    native.blocks = [{ id: 'b1', kind: 'text', text: 'Native Umbra sheet' }];
+    const importedNative = parseImportedLetters(JSON.stringify({ app: 'umbra', letters: [native] }));
+    assert.equal(importedNative.length, 1);
+    assert.equal(importedNative[0].blocks[0].text, 'Native Umbra sheet');
+
+    const notypePayload = JSON.stringify([
+      {
+        createdAt: 756000000,
+        updatedAt: 756000100,
+        glyphs: [
+          { text: 'Hello ' },
+          { text: 'bad', struck: true },
+          { text: 'notype!' },
+          { block: 'blk1' },
+        ],
+        blocks: [{ id: 'blk1', kind: 'title', text: 'Imported Heading' }],
+      },
+    ]);
+    const importedNotype = parseImportedLetters(notypePayload);
+    assert.equal(importedNotype.length, 1);
+    assert.equal(importedNotype[0].blocks[0].text, 'Hello notype!');
+    assert.equal(importedNotype[0].blocks[1].kind, 'title');
+    assert.equal(importedNotype[0].blocks[1].text, 'Imported Heading');
+  });
+});
+
+describe('zero-backend share links', () => {
+  it('round-trips a rich Umbra letter through encode/decode and rejects malformed tokens', async () => {
+    const letter = createLetter();
+    letter.style = { ...letter.style, paper: 'ivory', ink: 'blueBlack' };
+    letter.blocks = [
+      { id: 't1', kind: 'title', text: 'Shared Note' },
+      { id: 'p1', kind: 'text', text: 'Written straight to the URL hash — zero servers.', accent: 'red' },
+      { id: 'c1', kind: 'checklist', text: '', items: [{ id: 'i1', text: 'Verify link', checked: true }] },
+    ];
+    letter.marginNotes = [{ id: 'm1', text: 'Side thought', createdAt: letter.createdAt, color: 'red' }];
+
+    const token = await encodeShareLetter(letter);
+    assert.ok(token.startsWith('z.') || token.startsWith('j.'));
+
+    const decoded = await decodeShareLetter(`#s=${token}`);
+    assert.ok(decoded);
+    assert.equal(decoded.style.paper, 'ivory');
+    assert.equal(decoded.blocks.length, 3);
+    assert.equal(decoded.blocks[1].accent, 'red');
+    assert.equal(decoded.blocks[2].items?.[0].checked, true);
+    assert.equal(decoded.marginNotes?.[0].text, 'Side thought');
+    assert.notEqual(decoded.id, letter.id);
+
+    assert.equal(await decodeShareLetter('#s=invalid'), null);
+    assert.equal(await decodeShareLetter('x.AAAA'), null);
+  });
+});

@@ -12,6 +12,7 @@ out
 # typescript cache & generated files
 *.tsbuildinfo
 next-env.d.ts
+.test-dist
 
 # misc
 .DS_Store
