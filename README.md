@@ -1,0 +1,156 @@
+# Umbra
+
+**A warm, tactile drafting desk and voice typewriter for the browser.**  
+Speak your thoughts into live graphite pencil, watch them strike into ink above a precision brass platen roller, and drop obsidian ink across the page when dusk arrives.
+
+No account. No Umbra server. Local-first by design.
+
+---
+
+## Highlights
+
+### Drafting Desk & Precision Platen
+- **Original mechanical platen:** Framed cotton paper emerges upward out of a matte knurled rubber and aged-brass platen roller with fluted thumb knobs, curved paper-emergence shadow, etched millimeter scale, and a **gliding brass sighting guide** that kicks on every keystroke.
+- **Exposed twin spools & woven two-tone ribbon:** Both ribbon spools rotate forward with every character struck and spin live with voice amplitude while recording. Flip between **Iron-gall Black** and **Terracotta Red** (`Ctrl+Shift+R`, the `BLK / RED` lever, or clicking either spool) to shift the physical fabric ribbon band inside the platen slot.
+- **Right-margin bell & chime ripple:** A brass margin stop emits a golden concentric ripple in sync with the Web Audio bell right before the line wraps.
+- **Swappable desk mats, rulings & props:**
+  - **Desk mats:** Smoked walnut · Olive felt · Charcoal slate · Cognac leather
+  - **Paper rulings:** Blank cotton · Dot grid · Ledger ruled · Graph
+  - **Sheet fasteners:** Brass clip · Binder clip · Cloth tape · Eclipse wax seal · Punched edge
+  - **Daylight paper tones:** Cream · Ivory · Grey · Kraft · Airmail · Obsidian
+  - **Diagonal window-blind shadow** and **auto-dim writing focus** (desk chrome quietly fades while you type or dictate)
+- **Stacked Card Tray:** Saved sheets fan out on the desk mat as tilted miniature paper cards with folio stamps (`NO. 01 · 22.12.26`), pinned state, and quick search.
+
+### Organic Ink-Spread Dark Mode
+Press the **Ink / Dawn** eclipse button in the top bar (or hit `Ctrl+Shift+D`) to watch a multi-lobed liquid obsidian ink blot bloom organically from the click point across the entire page — complete with capillary bleed, satellite droplets, wet meniscus sheen, and a synthesized wet-ink drop sound. Pressing **Dawn** clears the shadow back to daylight linen. Respects `prefers-reduced-motion`.
+
+### Synthesized Mechanical Sound Engine
+Zero audio files to download — every sound is synthesized via Web Audio with 4 deterministic variations per sound:
+- `key`, `space`, `backspace`, `return` ratchet, margin `bell`, `feed` roller, `page` turn, and wet `ink` drop
+- Three tunable machine profiles: **Heavy Desktop**, **Travel Portable**, and **Soft Felt Desk**
+
+### Voice-to-Ink Dictation & AI Composition
+- **Zero-key default:** Built-in Browser Speech API gives instant live italic **graphite pencil** drafts that strike into ink when finalized.
+- **Optional BYOK Whisper + LLM:** Connect **Groq** (`whisper-large-v3` + `openai/gpt-oss-20b`, free tier available) or any OpenAI-compatible server (**Ollama**, **LM Studio**) for:
+  - Accurate transcription with `MediaRecorder` + live audio metering and 24 MB upload guard
+  - Hardened transcript guards: Whisper `no_speech_prob` hallucination & multilingual subtitle-credit filtering, `<think>` tag stripping, 12-word prompt-echo rejection, `EMPTY` distrust threshold, and rate-limit cooldown with fallback model switching
+  - Structured composition into `title`, `text`, `quote`, `code`, `table`, `checklist`, and hand-drawn `diagram` blocks
+  - Offline developer syntax (`"underscore"` → `_`, `"dash dash fix"` → `--fix`) and custom vocabulary
+- **Carbon Copy raw recovery:** Every AI-composed block retains its original spoken transcript so you can peek at a blue-tinted **Carbon Copy** diff or revert in one click.
+- **Voice Edit Mode:** Click the mic icon on any block to rewrite or convert it by voice with a before/after diff preview before accepting.
+
+### Directly Editable Structured Blocks
+- **Titles** with centered uppercase tracking and dashed underline
+- **Prose** with deterministic per-glyph ribbon wear & jitter (and optional Purist strike-through mode)
+- **Quotes** set in italic `Fraunces`
+- **Code blocks** in `IBM Plex Mono` with editable language badge and one-click copy
+- **Tables** with wrapping cells, inline editing, and `+ Row` / `+ Column` controls
+- **Checklists** with typewriter `[ ]` / `[x]` toggles
+- **Hand-drawn diagrams** rendered as double-stroked wobbly SVG flowcharts — click any node to rename, double-click to cycle shape (`box` / `ellipse` / `diamond`), or add steps inline
+
+### Local-First Library & Portable Exports
+- **IndexedDB persistence** with automatic `localStorage` fallback, pinning, search, soft page breaks (or optional Purist 3,000-character limit), Undo/Redo, 30-day **Recently Deleted**, and a corner **3×5 quick index card**
+- **Exports:** Copy plain text · Copy / Download **Markdown** (with GFM tables & Mermaid diagrams) · High-DPI **PNG** · **1080×1920 Stories** card · **Print / Save as PDF** (`@media print` stylesheet)
+- **Backups:** Portable JSON export/import — also supports importing **notype** `pages.json` archives
+
+---
+
+## Getting Started
+
+### Prerequisites
+- Node.js 18+ and npm
+- Chrome or Edge recommended for the zero-key Browser Speech API (Groq Whisper / local Ollama work in any modern browser with `MediaRecorder`)
+
+### Run locally
+
+```bash
+git clone https://github.com/Aryanlohri/Umbra.git
+cd Umbra
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### Production build
+
+```bash
+npx tsc --noEmit
+npm run build
+npm start
+```
+
+### Optional: Enable Groq Whisper & AI Composition
+1. Open **Desk → Speech & AI**.
+2. Choose **Groq Whisper** (or **OpenAI-compatible / Local** for Ollama / LM Studio).
+3. Paste your API key (from [console.groq.com/keys](https://console.groq.com/keys)) or enter a `http://localhost:...` base URL.
+4. Click **Test connection** and return to any sheet.
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| Hold `Space` *(outside inputs)* | Push-to-talk dictation |
+| Type directly *(outside inputs)* | Strike keys onto the active sheet |
+| `/` *(outside inputs)* | Open block insert palette (`/title`, `/code`, `/table`, `/todo`, `/quote`, `/diagram`) |
+| `Ctrl` / `Cmd` + `Shift` + `D` | Drop ink / clear eclipse (dark & light mode transition) |
+| `Ctrl` / `Cmd` + `Shift` + `R` | Flip two-tone ribbon (`BLK` ↔ `RED`) |
+| `Ctrl` / `Cmd` + `N` | Roll in a fresh blank sheet |
+| `Ctrl` / `Cmd` + `Z` / `Shift+Z` | Undo / Redo |
+| `Esc` | Close menus / cancel reveal / return to Tray |
+
+---
+
+## Architecture
+
+Zero extra runtime dependencies beyond `next`, `react`, and `react-dom`:
+
+```text
+app/
+  layout.tsx                  # Self-hosted Fraunces, Courier Prime & IBM Plex Mono fonts
+  globals.css                 # Desk mats, rulings, keycap bevels, animations & print CSS
+  page.tsx                    # Entry point mounting UmbraApp
+components/
+  UmbraApp.tsx                # App shell, state, IndexedDB hydration, Undo/Redo & shortcuts
+  StudioView.tsx              # Stacked Card Tray (Home) & folio Desk settings
+  LetterView.tsx              # Active drafting sheet, direct typing, auto-dim focus & voice
+  PlatenMechanism.tsx         # Rubber/brass platen roller, twin spools, fabric ribbon & guide
+  InkSpreadOverlay.tsx        # Full-viewport Canvas liquid ink-bleed theme transition
+  PaperChrome.tsx             # Desk backdrop, cotton paper surface, fasteners & brass ruler
+  MiniWidget.tsx              # Corner 3×5 quick index card
+  Icons.tsx                   # Crisp thin-stroke inline SVG icon set
+  blocks/
+    LetterBlockView.tsx       # Inline-editable blocks, ribbon ink & Carbon Copy raw toggle
+    DiagramBlock.tsx          # Deterministic hand-drawn SVG flowchart layout & editor
+lib/
+  types.ts                    # Domain types, palettes, presets, Markdown helpers & welcome note
+  store.ts                    # IndexedDB persistence with localStorage fallback & 30-day trash
+  paper.ts                    # Seamless procedural cotton-paper grain generator
+  audio.ts                    # Multi-take Web Audio synthesizer & machine sound profiles
+  speech.ts                   # Pluggable Browser Speech & Whisper/MediaRecorder hook
+  transcript.ts               # Hallucination/subtitle filters, prompt-echo guard & slash parser
+  composer.ts                 # Structured LLM composer, fallback cooldown & Voice Edit Mode
+  export.ts                   # Canvas PNG/Stories renderer, Markdown, print & JSON/notype import
+```
+
+---
+
+## Privacy & Security
+
+- **Local-first storage:** All letters and preferences stay in your browser's IndexedDB and `localStorage`.
+- **Direct provider requests:** Audio and text go strictly to the speech/LLM endpoint you configure — there is no Umbra backend, analytics, or hidden run log.
+- **Endpoint hardening:** Remote API base URLs require HTTPS (`http://` is restricted to `localhost`, `127.0.0.1`, and `::1`), redirects are disabled (`redirect: 'error'`), and provider error bodies are never echoed directly into the UI.
+- **Browser Speech API note:** Chrome's built-in speech recognition streams audio to Google's servers over the internet. If you want full local privacy, configure a local OpenAI-compatible server (Ollama / LM Studio / local Whisper) in **Desk → Speech & AI**.
+- **API keys:** When using BYOK cloud mode in the browser, keys are stored in local browser storage on your device — avoid entering sensitive keys on shared computers.
+
+---
+
+## Credits & Inspiration
+
+Inspired by the tactile analog spirit and open-source dictation safeguards of [notype](https://github.com/nishant-Tiwari24/notype) by Nishant Tiwari — reimagined around a lit drafting desk, bottom brass platen roller, visible two-tone ribbon, organic ink-spread dark mode, and a local-first TypeScript/Next.js architecture.
+
+## License
+
+MIT
