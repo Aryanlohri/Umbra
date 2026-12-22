@@ -27,6 +27,12 @@ const ibmPlexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: 'Umbra — Drafting Desk & Voice Typewriter',
   description: 'A warm analog drafting desk and voice typewriter with an organic ink-spread dark mode, two-tone ribbon, editable blocks, and hand-drawn diagrams.',
+  manifest: '/manifest.json',
+  icons: { icon: '/icon.svg' },
+};
+
+export const viewport = {
+  themeColor: '#201a16',
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
