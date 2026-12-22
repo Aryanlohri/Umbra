@@ -93,7 +93,7 @@ function OptionStrip<T extends string | number>({
               key={String(opt.id)}
               type="button"
               onClick={() => onChange(opt.id)}
-              className="font-ui"
+              className="font-ui tactile"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -241,6 +241,7 @@ export function StudioView({
       <button
         type="button"
         onClick={onClick}
+        className="desk-row"
         style={{
           width: '100%',
           display: 'flex',
@@ -263,7 +264,7 @@ export function StudioView({
             {toggleValue ? '[ON]' : '[OFF]'}
           </span>
         ) : (
-          <IconChevronRight size={14} className="opacity-45" />
+          <IconChevronRight size={14} className="opacity-45 row-chevron" />
         )}
       </button>
       <div style={{ height: 1, background: divider }} />
@@ -337,7 +338,7 @@ export function StudioView({
                   setDeskPage(null);
                   setTab(item.id);
                 }}
-                className="font-ui"
+                className="font-ui tactile"
                 style={{
                   background: active ? 'rgba(212,180,115,0.16)' : 'none',
                   border: active ? '1px solid rgba(212,180,115,0.34)' : '1px solid transparent',
@@ -361,7 +362,7 @@ export function StudioView({
         <button
           type="button"
           onClick={onNewLetter}
-          className="font-ui"
+          className="font-ui tactile"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -474,11 +475,18 @@ export function StudioView({
                   return (
                     <div
                       key={note.id}
-                      style={{ position: 'relative', transform: `rotate(${tilt}deg)`, transition: 'transform 0.25s ease' }}
+                      className="card-wrap card-cascade"
+                      style={{
+                        position: 'relative',
+                        transform: `rotate(${tilt}deg)`,
+                        transition: 'transform 0.25s ease',
+                        animationDelay: `${Math.min(idx * 45, 360)}ms`,
+                      }}
                     >
                       {/* Ghost backing sheet for physical depth */}
                       <div
                         aria-hidden="true"
+                        className="card-backing"
                         style={{
                           position: 'absolute',
                           inset: 0,
@@ -566,6 +574,7 @@ export function StudioView({
 
                       {/* Quiet pin / trash controls on card bottom-right edge */}
                       <div
+                        className="card-actions"
                         style={{
                           position: 'absolute',
                           top: 8,
@@ -577,23 +586,25 @@ export function StudioView({
                       >
                         <button
                           type="button"
+                          className="tactile"
                           onClick={(e) => {
                             e.stopPropagation();
                             onTogglePin(note.id);
                           }}
                           title={note.pinned ? 'Unpin' : 'Pin'}
-                          style={{ background: 'none', border: 'none', padding: 4, color: isDark ? '#d4b473' : '#7b5f2c', opacity: note.pinned ? 1 : 0.4 }}
+                          style={{ background: 'none', border: 'none', padding: 4, color: isDark ? '#d4b473' : '#7b5f2c', opacity: note.pinned ? 1 : 0.6 }}
                         >
                           <IconPin size={12} filled={note.pinned} />
                         </button>
                         <button
                           type="button"
+                          className="tactile"
                           onClick={(e) => {
                             e.stopPropagation();
                             onDeleteLetter(note.id);
                           }}
                           title="Move to Recently Deleted"
-                          style={{ background: 'none', border: 'none', padding: 4, color: isDark ? '#ede4d3' : '#23201c', opacity: 0.35 }}
+                          style={{ background: 'none', border: 'none', padding: 4, color: isDark ? '#ede4d3' : '#23201c', opacity: 0.55 }}
                         >
                           <IconTrash size={12} />
                         </button>

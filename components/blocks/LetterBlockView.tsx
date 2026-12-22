@@ -245,6 +245,7 @@ export function LetterBlockView({
 
   return (
     <div
+      className="block-row"
       draggable={!editing}
       onDragStart={() => onDragStart?.(index)}
       onDragOver={(e) => {
@@ -265,13 +266,12 @@ export function LetterBlockView({
         marginBottom: block.kind === 'title' ? fontSize * 1.15 : fontSize * 0.9,
         borderTop: dragOver ? `2px solid ${redHex}` : '2px solid transparent',
         paddingTop: dragOver ? 4 : 0,
-        transition: 'border-color 0.15s ease',
       }}
     >
       {/* Drag grip handle on left margin */}
       {hovered && !editing && !isRevealing && (
         <span
-          className="no-print"
+          className="no-print drag-grip"
           title="Drag to reorder block"
           aria-hidden="true"
           style={{
@@ -312,6 +312,7 @@ export function LetterBlockView({
             <>
               <button
                 type="button"
+                className="tactile"
                 style={{ ...actionBtnStyle, color: redHex, fontWeight: 700 }}
                 onClick={() => setShowRaw((s) => !s)}
                 title="Compare with raw speech transcript"
@@ -320,6 +321,7 @@ export function LetterBlockView({
               </button>
               <button
                 type="button"
+                className="tactile"
                 style={actionBtnStyle}
                 onClick={handleRevertRaw}
                 title="Revert to raw spoken words"
@@ -330,6 +332,7 @@ export function LetterBlockView({
           )}
           <button
             type="button"
+            className="tactile"
             style={{ ...actionBtnStyle, color: block.accent === 'red' ? redHex : brassHex }}
             onClick={() => onUpdate({ ...block, accent: block.accent === 'red' ? 'black' : 'red' })}
             title="Switch ribbon color (black / terracotta red)"
@@ -339,6 +342,7 @@ export function LetterBlockView({
           {canVoiceEdit && (
             <button
               type="button"
+              className="tactile"
               style={actionBtnStyle}
               onClick={() => onVoiceEdit(block)}
               title="Edit this block by voice"
@@ -347,19 +351,19 @@ export function LetterBlockView({
             </button>
           )}
           {index > 0 && (
-            <button type="button" style={actionBtnStyle} onClick={() => onMove(-1)} title="Move up">
+            <button type="button" className="tactile" style={actionBtnStyle} onClick={() => onMove(-1)} title="Move up">
               <IconArrowUp size={12} />
             </button>
           )}
           {index < total - 1 && (
-            <button type="button" style={actionBtnStyle} onClick={() => onMove(1)} title="Move down">
+            <button type="button" className="tactile" style={actionBtnStyle} onClick={() => onMove(1)} title="Move down">
               <IconArrowDown size={12} />
             </button>
           )}
-          <button type="button" style={actionBtnStyle} onClick={handleCopy} title="Copy block">
-            {copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
+          <button type="button" className="tactile" style={actionBtnStyle} onClick={handleCopy} title="Copy block">
+            {copied ? <span className="copy-pop"><IconCheck size={12} /></span> : <IconCopy size={12} />}
           </button>
-          <button type="button" style={actionBtnStyle} onClick={onDelete} title="Delete block">
+          <button type="button" className="tactile" style={actionBtnStyle} onClick={onDelete} title="Delete block">
             <IconTrash size={12} />
           </button>
         </div>
@@ -565,6 +569,7 @@ export function LetterBlockView({
             />
             <button
               type="button"
+              className="tactile"
               onClick={handleCopy}
               style={{
                 background: 'none',
@@ -576,7 +581,7 @@ export function LetterBlockView({
                 gap: 4,
               }}
             >
-              {copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
+              {copied ? <span className="copy-pop"><IconCheck size={12} /></span> : <IconCopy size={12} />}
               {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
@@ -788,7 +793,7 @@ export function LetterBlockView({
                 <button
                   type="button"
                   onClick={() => updateItem(item.id, { checked: !item.checked })}
-                  className="font-ui"
+                  className="font-ui tactile"
                   aria-label={item.checked ? 'Mark incomplete' : 'Mark complete'}
                   style={{
                     background: 'none',
@@ -800,7 +805,9 @@ export function LetterBlockView({
                     flexShrink: 0,
                   }}
                 >
-                  {item.checked ? '[x]' : '[ ]'}
+                  <span key={String(item.checked)} className="check-pop">
+                    {item.checked ? '[x]' : '[ ]'}
+                  </span>
                 </button>
                 <input
                   value={item.text}

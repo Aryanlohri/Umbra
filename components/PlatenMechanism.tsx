@@ -37,15 +37,27 @@ export function PlatenMechanism({
   const [kick, setKick] = useState(false);
   const [bellRipple, setBellRipple] = useState(false);
   const [spoolAngle, setSpoolAngle] = useState(0);
+  const [sparkId, setSparkId] = useState(0);
+  const [ribbonFlashId, setRibbonFlashId] = useState(0);
 
-  // Subtle mechanical key-kick and real incremental spool advance on every character struck.
+  // Subtle mechanical key-kick, golden strike spark, and real incremental spool advance on every character struck.
   useEffect(() => {
     if (strikeTick === 0) return;
     setKick(true);
     setSpoolAngle((a) => (a + 14) % 360);
+    setSparkId(strikeTick);
     const t = setTimeout(() => setKick(false), 68);
     return () => clearTimeout(t);
   }, [strikeTick]);
+
+  // Silk sheen sweep whenever Black/Red ribbon shifts vertically.
+  const prevRibbonRef = React.useRef(ribbonMode);
+  useEffect(() => {
+    if (prevRibbonRef.current !== ribbonMode) {
+      prevRibbonRef.current = ribbonMode;
+      setRibbonFlashId((id) => id + 1);
+    }
+  }, [ribbonMode]);
 
   // Golden brass chime ripple on right-margin bell.
   useEffect(() => {
@@ -151,6 +163,7 @@ export function PlatenMechanism({
         {/* Exposed Left Twin Ink Spool */}
         <button
           type="button"
+          className="spool-btn"
           onClick={onToggleRibbon}
           title="Flip two-tone ribbon (Ctrl/Cmd + Shift + R)"
           aria-label="Left ribbon spool — click to switch black or red ribbon"
@@ -188,6 +201,7 @@ export function PlatenMechanism({
         {/* Exposed Right Twin Ink Spool */}
         <button
           type="button"
+          className="spool-btn"
           onClick={onToggleRibbon}
           title="Flip two-tone ribbon (Ctrl/Cmd + Shift + R)"
           aria-label="Right ribbon spool — click to switch black or red ribbon"
@@ -263,6 +277,7 @@ export function PlatenMechanism({
               }}
             />
           </div>
+          {ribbonFlashId > 0 && <span key={ribbonFlashId} className="ribbon-flash" />}
         </div>
 
         {/* Fine etched brass centimeter scale along bottom bevel */}
@@ -335,6 +350,17 @@ export function PlatenMechanism({
           }}
         >
           {/* Thin hairline sighting needle pointing directly at active line */}
+          {sparkId > 0 && (
+            <span
+              key={sparkId}
+              className="strike-spark"
+              style={{
+                background: isRed
+                  ? 'radial-gradient(circle, rgba(255,190,170,0.95) 0%, rgba(224,118,90,0) 72%)'
+                  : 'radial-gradient(circle, rgba(255,242,204,0.95) 0%, rgba(212,180,115,0) 72%)',
+              }}
+            />
+          )}
           <div
             style={{
               width: 2,

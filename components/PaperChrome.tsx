@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   DeskMat,
   Fastener,
@@ -24,8 +24,30 @@ export function DeskBackdrop({
   windowShadow: boolean;
   children: React.ReactNode;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number | null>(null);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    if (!el || rafRef.current !== null) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const x = e.clientX;
+    const y = e.clientY;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      el.style.setProperty('--mx', `${x}px`);
+      el.style.setProperty('--my', `${y}px`);
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
   return (
-    <div className={`desk-surface desk-${mat}`}>
+    <div ref={ref} onPointerMove={handlePointerMove} className={`desk-surface desk-${mat}`}>
       {windowShadow && <div className={`window-shadow ${darkMode ? 'night' : ''}`} aria-hidden="true" />}
       {children}
     </div>
@@ -398,7 +420,7 @@ export function EclipseButton({
       }}
       title={darkMode ? 'Clear eclipse (Light paper)' : 'Drop ink (Dark eclipse mode)'}
       aria-label={darkMode ? 'Switch to light paper mode' : 'Switch to ink dark mode'}
-      className="font-ui"
+      className="font-ui eclipse-btn"
       style={{
         display: 'inline-flex',
         alignItems: 'center',

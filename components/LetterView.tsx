@@ -96,7 +96,7 @@ export function LetterView({
   const [showTextDock, setShowTextDock] = useState(false);
   const [draftInput, setDraftInput] = useState('');
   const [newMarginNote, setNewMarginNote] = useState('');
-  const [flash, setFlash] = useState<string | null>(null);
+  const [flash, setFlash] = useState<{ id: number; msg: string } | null>(null);
   const [vocabSuggestion, setVocabSuggestion] = useState<string | null>(null);
   const [strikeTick, setStrikeTick] = useState(0);
   const [bellTick, setBellTick] = useState(0);
@@ -118,6 +118,8 @@ export function LetterView({
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bumpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashSeqRef = useRef(0);
   const revealTargetRef = useRef<{ blockId: string; text: string; pos: number } | null>(null);
   const lastStrikeColRef = useRef(0);
   const spaceDownForTalkRef = useRef(false);
@@ -144,8 +146,13 @@ export function LetterView({
   const marginNotes = letter.marginNotes ?? [];
 
   const showFlash = useCallback((msg: string) => {
-    setFlash(msg);
-    setTimeout(() => setFlash((cur) => (cur === msg ? null : cur)), 2500);
+    flashSeqRef.current += 1;
+    const id = flashSeqRef.current;
+    setFlash({ id, msg });
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => {
+      setFlash((cur) => (cur?.id === id ? null : cur));
+    }, 2500);
   }, []);
 
   const saveSnapshot = useCallback(
@@ -570,6 +577,7 @@ export function LetterView({
       if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
       if (bumpTimerRef.current) clearTimeout(bumpTimerRef.current);
       if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     };
   }, []);
 
@@ -829,7 +837,7 @@ export function LetterView({
         <button
           type="button"
           onClick={onBack}
-          className="font-ui"
+          className="font-ui tactile"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', fontSize: 11.5, letterSpacing: '0.08em', color: topBarMuted, padding: '4px 6px' }}
           title="Back to tray (Esc)"
         >
@@ -838,17 +846,17 @@ export function LetterView({
 
         <div style={{ width: 1, height: 15, background: topBarDivider }} />
 
-        <button type="button" onClick={onUndo} disabled={!canUndo} style={{ ...dockIconBtn, opacity: canUndo ? 0.85 : 0.25 }} title="Undo (Ctrl/Cmd + Z)">
+        <button type="button" className="tactile" onClick={onUndo} disabled={!canUndo} style={{ ...dockIconBtn, opacity: canUndo ? 0.85 : 0.25 }} title="Undo (Ctrl/Cmd + Z)">
           <IconUndo size={14} />
         </button>
-        <button type="button" onClick={onRedo} disabled={!canRedo} style={{ ...dockIconBtn, opacity: canRedo ? 0.85 : 0.25 }} title="Redo (Ctrl/Cmd + Shift + Z)">
+        <button type="button" className="tactile" onClick={onRedo} disabled={!canRedo} style={{ ...dockIconBtn, opacity: canRedo ? 0.85 : 0.25 }} title="Redo (Ctrl/Cmd + Shift + Z)">
           <IconRedo size={14} />
         </button>
 
         <button
           type="button"
           onClick={() => setShowHistory(true)}
-          className="font-ui"
+          className="font-ui tactile"
           style={{ background: 'none', border: 'none', fontSize: 10.5, letterSpacing: '0.08em', color: topBarMuted, padding: '4px 6px' }}
           title="Revision timeline"
         >
@@ -861,7 +869,7 @@ export function LetterView({
           <button
             type="button"
             onClick={stopReveal}
-            className="font-ui"
+            className="font-ui tactile"
             style={{
               background: isFullPaper && !isDark ? 'rgba(35,32,28,0.08)' : 'rgba(212,180,115,0.16)',
               border: `1px solid ${isFullPaper && !isDark ? 'rgba(35,32,28,0.2)' : 'rgba(212,180,115,0.35)'}`,
@@ -878,7 +886,7 @@ export function LetterView({
         <button
           type="button"
           onClick={() => setShowMarginPanel((s) => !s)}
-          className="font-ui"
+          className="font-ui tactile"
           style={{ background: 'none', border: 'none', fontSize: 10.5, letterSpacing: '0.06em', color: marginNotes.length > 0 ? redHex : topBarMuted, padding: '4px 6px' }}
           title="Add or view margin notes"
         >
@@ -893,7 +901,7 @@ export function LetterView({
         <button
           type="button"
           onClick={() => onUpdateSettings({ writingView: isFullPaper ? 'desk' : 'full' })}
-          className="font-ui"
+          className="font-ui tactile"
           title={isFullPaper ? 'Zoom out to framed desk view' : 'Expand to full-bleed paper'}
           style={{ background: 'none', border: `1px solid ${topBarDivider}`, borderRadius: 999, padding: '4px 10px', fontSize: 10.5, letterSpacing: '0.06em', color: topBarMuted }}
         >
@@ -903,7 +911,7 @@ export function LetterView({
         <button
           type="button"
           onClick={onOpenShortcuts}
-          className="font-ui"
+          className="font-ui tactile"
           title="Keyboard & voice shortcuts (?)"
           style={{ background: 'none', border: `1px solid ${topBarDivider}`, borderRadius: '50%', width: 24, height: 24, fontSize: 11, color: topBarMuted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
         >
@@ -913,7 +921,7 @@ export function LetterView({
         <EclipseButton darkMode={isDark} onTrigger={onToggleDarkMode} onLightPaper={isFullPaper} />
 
         <div style={{ position: 'relative' }}>
-          <button type="button" onClick={() => setOpenMenu((m) => (m === 'share' ? null : 'share'))} style={{ ...dockIconBtn, opacity: 0.88 }} title="Export sheet">
+          <button type="button" className="tactile" onClick={() => setOpenMenu((m) => (m === 'share' ? null : 'share'))} style={{ ...dockIconBtn, opacity: 0.88 }} title="Export sheet">
             <IconShare size={15} />
           </button>
           {openMenu === 'share' && (
@@ -947,7 +955,7 @@ export function LetterView({
                   key={item.label}
                   type="button"
                   onClick={item.run}
-                  className="font-ui"
+                  className="font-ui menu-item"
                   style={{ width: '100%', textAlign: 'left', padding: '7px 10px', borderRadius: 5, background: 'none', border: 'none', fontSize: 11.5, color: '#efe8db' }}
                 >
                   {item.label}
@@ -1020,10 +1028,10 @@ export function LetterView({
                   {marginNotes.map((n, i) => (
                     <div
                       key={n.id}
+                      className="margin-note-card"
                       style={{
                         position: 'relative',
                         transform: `rotate(${i % 2 === 0 ? -1.4 : 1.1}deg)`,
-                        paddingLeft: 10,
                         borderLeft: `2px solid ${n.color === 'red' ? redHex : `${inkHex}55`}`,
                         color: n.color === 'red' ? redHex : inkHex,
                         opacity: n.color === 'red' ? 0.85 : 0.65,
@@ -1085,7 +1093,7 @@ export function LetterView({
                           const line = FIRST_LINES[Math.floor(Math.random() * FIRST_LINES.length)];
                           appendBlocks([{ id: uid(), kind: 'text', text: line }], true);
                         }}
-                        className="font-brand no-print"
+                        className="font-brand no-print tactile"
                         style={{ background: 'none', border: 'none', fontSize: 18, fontStyle: 'italic', color: inkHex, opacity: 0.56, textDecoration: 'underline', textDecorationStyle: 'dotted' }}
                       >
                         Stuck? Borrow a first line
@@ -1227,7 +1235,7 @@ export function LetterView({
                 addMarginNote(newMarginNote, 'red');
                 setNewMarginNote('');
               }}
-              className="font-ui"
+              className="font-ui tactile"
               style={{ padding: '6px 10px', borderRadius: 6, border: 'none', background: '#b84a32', color: '#fff', fontSize: 11.5 }}
             >
               Pin
@@ -1364,6 +1372,7 @@ export function LetterView({
 
       {(flash || speech.error) && (
         <div
+          key={speech.error ? `err-${speech.error}` : `fl-${flash?.id}`}
           className="no-print fade-in-up font-ui"
           role="status"
           aria-live="polite"
@@ -1373,19 +1382,22 @@ export function LetterView({
             transform: 'translateX(-50%)',
             bottom: showTextDock ? 146 : 90,
             zIndex: 29,
-            padding: '5px 14px',
+            padding: '6px 15px 7px',
             borderRadius: 999,
-            background: speech.error ? 'rgba(184,74,50,0.96)' : 'rgba(26,22,20,0.92)',
+            background: speech.error ? 'rgba(184,74,50,0.96)' : 'rgba(26,22,20,0.94)',
             color: '#f5eee0',
             border: '1px solid rgba(212,180,115,0.28)',
+            boxShadow: '0 8px 22px rgba(0,0,0,0.38)',
             fontSize: 11.5,
             display: 'inline-flex',
             alignItems: 'center',
             gap: 8,
+            overflow: 'hidden',
           }}
         >
-          <span>{speech.error || flash}</span>
+          <span>{speech.error || flash?.msg}</span>
           {speech.error && <button type="button" onClick={speech.clearError} style={{ background: 'none', border: 'none', color: '#fff', fontSize: 12 }}>×</button>}
+          {!speech.error && flash && <span key={flash.id} className="toast-progress" aria-hidden="true" />}
         </div>
       )}
 
@@ -1411,7 +1423,7 @@ export function LetterView({
           <button
             type="button"
             onClick={handleDockSubmit}
-            className="font-ui"
+            className="font-ui tactile"
             style={{ padding: '5px 12px', borderRadius: 6, border: 'none', background: currentRibbon === 'red' ? '#b84a32' : '#d4b473', color: currentRibbon === 'red' ? '#fff6ee' : '#1e1914', fontSize: 11.5, fontWeight: 600 }}
           >
             {voiceEditTarget ? 'Apply' : 'Strike'}
@@ -1426,7 +1438,7 @@ export function LetterView({
             type="button"
             onClick={toggleRibbon}
             title="Flip two-tone ribbon (Ctrl/Cmd + Shift + R)"
-            className="font-ui"
+            className="font-ui tactile"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -1446,23 +1458,24 @@ export function LetterView({
 
           <div style={{ width: 1, height: 18, background: 'rgba(212,180,115,0.22)' }} />
 
-          <button type="button" style={dockIconBtn} onClick={() => setShowSlash((s) => !s)} title="Insert block (/)">
+          <button type="button" className="dock-icon-btn" style={dockIconBtn} onClick={() => setShowSlash((s) => !s)} title="Insert block (/)">
             <span className="font-ui" style={{ fontSize: 14, fontWeight: 600 }}>/</span>
           </button>
-          <button type="button" style={dockIconBtn} onClick={() => setShowTextDock((s) => !s)} title="Toggle paste/command strip">
+          <button type="button" className="dock-icon-btn" style={dockIconBtn} onClick={() => setShowTextDock((s) => !s)} title="Toggle paste/command strip">
             <IconKeyboard size={15} />
           </button>
-          <button type="button" style={dockIconBtn} onClick={cycleRuling} title="Cycle paper ruling">
+          <button type="button" className="dock-icon-btn" style={dockIconBtn} onClick={cycleRuling} title="Cycle paper ruling">
             <IconGrid size={14} />
           </button>
-          <button type="button" style={dockIconBtn} onClick={cycleFastener} title="Cycle sheet fastener">
+          <button type="button" className="dock-icon-btn" style={dockIconBtn} onClick={cycleFastener} title="Cycle sheet fastener">
             <IconPaperclip size={14} />
           </button>
-          <button type="button" style={dockIconBtn} onClick={() => setOpenMenu((m) => (m === 'paper' ? null : 'paper'))} title="Daylight paper & ribbon wear">
+          <button type="button" className="dock-icon-btn" style={dockIconBtn} onClick={() => setOpenMenu((m) => (m === 'paper' ? null : 'paper'))} title="Daylight paper & ribbon wear">
             <IconDoc size={14} />
           </button>
           <button
             type="button"
+            className="dock-icon-btn"
             style={{ ...dockIconBtn, color: settings.lampOn ? '#f0daa6' : 'inherit', opacity: settings.lampOn ? 1 : 0.78 }}
             onClick={() => onUpdateSettings({ lampOn: !settings.lampOn })}
             title="Toggle desk reading lamp"
@@ -1478,7 +1491,7 @@ export function LetterView({
                   key={p.id}
                   type="button"
                   onClick={() => { onUpdateLetter((prev) => ({ ...prev, style: { ...prev.style, paper: p.id } }), false); setOpenMenu(null); }}
-                  className="font-ui"
+                  className="font-ui menu-item"
                   style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', borderRadius: 5, background: letter.style.paper === p.id ? 'rgba(212,180,115,0.2)' : 'none', border: 'none', fontSize: 11.5, color: '#efe8db' }}
                 >
                   <span style={{ width: 10, height: 10, borderRadius: '50%', background: p.bg, border: '1px solid rgba(255,255,255,0.25)' }} />
@@ -1492,7 +1505,7 @@ export function LetterView({
                   key={r.id}
                   type="button"
                   onClick={() => { onUpdateLetter((prev) => ({ ...prev, style: { ...prev.style, ribbon: r.id } }), false); setOpenMenu(null); }}
-                  className="font-ui"
+                  className="font-ui menu-item"
                   style={{ width: '100%', textAlign: 'left', padding: '5px 8px', borderRadius: 5, background: letter.style.ribbon === r.id ? 'rgba(212,180,115,0.2)' : 'none', border: 'none', fontSize: 11.5, color: '#efe8db' }}
                 >
                   {r.label}
