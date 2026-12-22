@@ -123,6 +123,7 @@ function synthesize(ctx: AudioContext, sound: TypewriterSound, take: number): Au
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private buffers = new Map<TypewriterSound, AudioBuffer[]>();
+  private customBuffers = new Map<TypewriterSound, AudioBuffer>();
   private enabled = true;
   private volume = 0.75;
   private profile: SoundProfile = 'desktop';
@@ -131,6 +132,28 @@ class SoundEngine {
     this.enabled = enabled;
     this.volume = Math.max(0, Math.min(1, volume));
     this.profile = profile;
+  }
+
+  /** Lets users drop in their own recorded WAV/MP3 key or bell sample. */
+  async loadCustomSample(sound: TypewriterSound, file: File): Promise<boolean> {
+    this.wake();
+    if (!this.ctx) return false;
+    try {
+      const arrayBuf = await file.arrayBuffer();
+      const decoded = await this.ctx.decodeAudioData(arrayBuf);
+      this.customBuffers.set(sound, decoded);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  clearCustomSamples() {
+    this.customBuffers.clear();
+  }
+
+  hasCustomSamples(): boolean {
+    return this.customBuffers.size > 0;
   }
 
   wake() {
@@ -156,9 +179,10 @@ class SoundEngine {
     this.wake();
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
+    const custom = this.customBuffers.get(sound);
     const takes = this.buffers.get(sound);
-    if (!takes?.length) return;
-    const buffer = takes[Math.floor(Math.random() * takes.length)];
+    const buffer = custom ?? (takes?.length ? takes[Math.floor(Math.random() * takes.length)] : null);
+    if (!buffer) return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
 

@@ -15,7 +15,14 @@ export type RibbonInkMode = 'black' | 'red';
 export type SoundProfile = 'desktop' | 'portable' | 'felt';
 export type WritingViewMode = 'full' | 'desk';
 export type CorrectionMode = 'erase' | 'strike';
-export type SpeechProviderKind = 'browser' | 'groq' | 'openai-compatible';
+export type SpeechProviderKind = 'browser' | 'groq' | 'openai-compatible' | 'deepgram' | 'local-whisper';
+
+export interface MarginNote {
+  id: string;
+  text: string;
+  createdAt: string;
+  color: 'red' | 'pencil';
+}
 
 export interface LetterStyle {
   paper: PaperTone;
@@ -93,6 +100,7 @@ export interface UmbraLetter {
   stamp: LetterStamp;
   soundOn: boolean;
   blocks: LetterBlock[];
+  marginNotes?: MarginNote[];
   snapshots?: LetterSnapshot[];
 }
 
@@ -471,7 +479,7 @@ export function letterCharCount(letter: UmbraLetter): number {
 }
 
 export function letterToMarkdown(letter: UmbraLetter): string {
-  return letter.blocks
+  const body = letter.blocks
     .map((b) => {
       switch (b.kind) {
         case 'title':
@@ -515,6 +523,11 @@ export function letterToMarkdown(letter: UmbraLetter): string {
     })
     .filter(Boolean)
     .join('\n\n');
+
+  const notes = (letter.marginNotes ?? [])
+    .filter((n) => n.text.trim())
+    .map((n) => `> *Margin note:* ${n.text.trim()}`);
+  return notes.length ? `${body}\n\n---\n\n${notes.join('\n')}` : body;
 }
 
 export function createLetter(style: LetterStyle = DEFAULT_STYLE, format: PaperFormat = 'a4'): UmbraLetter {
@@ -583,6 +596,14 @@ export function createWelcomeLetter(style: LetterStyle = DEFAULT_STYLE): UmbraLe
           { from: 'a', to: 'b' },
           { from: 'b', to: 'c' },
         ],
+      },
+    ],
+    marginNotes: [
+      {
+        id: uid(),
+        text: 'Try saying "margin note: check Friday" or press Ctrl+Shift+D.',
+        createdAt: now,
+        color: 'red',
       },
     ],
     snapshots: [],
