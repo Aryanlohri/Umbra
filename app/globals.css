@@ -1,0 +1,521 @@
+:root {
+  --ink-text: #23201c;
+  --ink-faint: rgba(35, 32, 28, 0.5);
+  --paper-cream: #f1ebe0;
+  --paper-obsidian: #161419;
+  --umbra-brass: #b59352;
+  --umbra-brass-bright: #d4b473;
+  --umbra-ribbon: #b84a32;
+  --umbra-ribbon-bright: #e0765a;
+  --umbra-desk: #211b17;
+  --amber-live: #e9a13b;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--umbra-desk);
+  color: var(--ink-text);
+  font-family: var(--font-ui), ui-monospace, Menlo, monospace;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 1.5px solid var(--umbra-brass);
+  outline-offset: 2px;
+}
+
+/* Distinct Umbra typographic voice */
+.font-type {
+  font-family: var(--font-type), 'Courier New', Courier, monospace;
+}
+
+.font-ui {
+  font-family: var(--font-ui), ui-monospace, Menlo, monospace;
+}
+
+.font-brand {
+  font-family: var(--font-brand), Georgia, serif;
+}
+
+/* Swappable desk mat surfaces */
+.desk-surface {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  transition: background-color 0.25s ease;
+}
+
+.desk-walnut {
+  background-color: #201a16;
+  background-image:
+    repeating-linear-gradient(
+      92deg,
+      rgba(255, 224, 186, 0.018) 0px,
+      rgba(255, 224, 186, 0.018) 2px,
+      transparent 2px,
+      transparent 11px
+    ),
+    radial-gradient(ellipse at 50% 18%, rgba(181, 147, 82, 0.14) 0%, rgba(16, 12, 10, 0.55) 75%);
+}
+
+.desk-oliveFelt {
+  background-color: #262b24;
+  background-image:
+    radial-gradient(rgba(255, 250, 235, 0.03) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 20%, rgba(194, 166, 105, 0.12) 0%, rgba(18, 21, 17, 0.58) 78%);
+  background-size: 6px 6px, 100% 100%;
+}
+
+.desk-slate {
+  background-color: #1b1e22;
+  background-image:
+    radial-gradient(ellipse at 50% 14%, rgba(159, 176, 189, 0.11) 0%, rgba(10, 12, 15, 0.62) 78%);
+}
+
+.desk-leather {
+  background-color: #2b1e17;
+  background-image:
+    radial-gradient(rgba(0, 0, 0, 0.09) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 15%, rgba(207, 164, 103, 0.13) 0%, rgba(18, 12, 9, 0.58) 78%);
+  background-size: 8px 8px, 100% 100%;
+  box-shadow: inset 0 0 0 10px #2b1e17, inset 0 0 0 11px rgba(207, 164, 103, 0.24);
+}
+
+/* Soft diagonal window-blind shadow ("umbra") */
+.window-shadow {
+  position: fixed;
+  inset: -10%;
+  pointer-events: none;
+  z-index: 3;
+  background: repeating-linear-gradient(
+    -32deg,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 82px,
+    rgba(12, 10, 8, 0.16) 82px,
+    rgba(12, 10, 8, 0.16) 136px
+  );
+  mask-image: radial-gradient(ellipse at 85% 15%, black 0%, rgba(0, 0, 0, 0.45) 45%, transparent 76%);
+  -webkit-mask-image: radial-gradient(ellipse at 85% 15%, black 0%, rgba(0, 0, 0, 0.45) 45%, transparent 76%);
+}
+
+.window-shadow.night {
+  background: radial-gradient(ellipse at 50% 4%, rgba(212, 180, 115, 0.1) 0%, transparent 62%);
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
+/* Subtle paper rulings */
+.ruling-dot {
+  background-image: radial-gradient(rgba(35, 32, 28, 0.18) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.ruling-dot.dark {
+  background-image: radial-gradient(rgba(237, 228, 211, 0.13) 1px, transparent 1px);
+}
+
+.ruling-ruled {
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0px,
+    transparent 27px,
+    rgba(64, 88, 112, 0.12) 27px,
+    rgba(64, 88, 112, 0.12) 28px
+  );
+}
+
+.ruling-ruled.dark {
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0px,
+    transparent 27px,
+    rgba(212, 180, 115, 0.08) 27px,
+    rgba(212, 180, 115, 0.08) 28px
+  );
+}
+
+.ruling-graph {
+  background-image:
+    linear-gradient(rgba(64, 88, 112, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(64, 88, 112, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.ruling-graph.dark {
+  background-image:
+    linear-gradient(rgba(212, 180, 115, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 180, 115, 0.06) 1px, transparent 1px);
+}
+
+/* Framed drafting sheet */
+.drafting-sheet {
+  position: relative;
+  border-radius: 3px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.48),
+    0 4px 12px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+}
+
+.drafting-sheet.dark-sheet {
+  box-shadow:
+    0 26px 64px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(212, 180, 115, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.drafting-sheet.typing-lift {
+  transform: translateY(-3px);
+}
+
+/* Paper edge vignette */
+.paper-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.045) 0%,
+    rgba(0, 0, 0, 0) 9%,
+    rgba(0, 0, 0, 0) 91%,
+    rgba(0, 0, 0, 0.045) 100%
+  );
+}
+
+/* Airmail border (if user chooses Airmail paper) */
+.airmail-border {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --stripe-a: rgba(184, 74, 50, 0.65);
+  --stripe-b: rgba(45, 72, 118, 0.65);
+  background:
+    repeating-linear-gradient(135deg, var(--stripe-a) 0 10px, transparent 10px 16px, var(--stripe-b) 16px 26px, transparent 26px 32px) top / 100% 7px no-repeat,
+    repeating-linear-gradient(135deg, var(--stripe-a) 0 10px, transparent 10px 16px, var(--stripe-b) 16px 26px, transparent 26px 32px) bottom / 100% 7px no-repeat,
+    repeating-linear-gradient(135deg, var(--stripe-a) 0 10px, transparent 10px 16px, var(--stripe-b) 16px 26px, transparent 26px 32px) left / 7px 100% no-repeat,
+    repeating-linear-gradient(135deg, var(--stripe-a) 0 10px, transparent 10px 16px, var(--stripe-b) 16px 26px, transparent 26px 32px) right / 7px 100% no-repeat;
+}
+
+/* Punched binder holes along left edge */
+.punched-holes {
+  position: absolute;
+  left: 14px;
+  top: 72px;
+  bottom: 72px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.punched-holes span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--umbra-desk);
+  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+/* Vintage round beveled typewriter Talk keycap */
+.talk-keycap {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2.5px solid #c5a668;
+  background:
+    radial-gradient(circle at 36% 28%, #f8f2e6 0%, #dcd2be 68%, #beb29b 100%);
+  color: #23201c;
+  box-shadow:
+    0 5px 0 #705930,
+    0 8px 18px rgba(0, 0, 0, 0.5),
+    inset 0 2px 3px rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.talk-keycap:hover {
+  transform: translateY(1px);
+  box-shadow:
+    0 4px 0 #705930,
+    0 6px 14px rgba(0, 0, 0, 0.45),
+    inset 0 2px 3px rgba(255, 255, 255, 0.9);
+}
+
+.talk-keycap:active,
+.talk-keycap.pressed {
+  transform: translateY(4px);
+  border-color: #e0765a;
+  background: radial-gradient(circle at 36% 28%, #fff4eb 0%, #e7b8a8 65%, #c5725a 100%);
+  color: #2a140e;
+  box-shadow:
+    0 1px 0 #7c3523,
+    0 2px 14px rgba(224, 118, 90, 0.55),
+    inset 0 2px 4px rgba(255, 255, 255, 0.65);
+}
+
+/* Desk edge mechanical dock */
+.desk-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 18px;
+  border-radius: 12px;
+  background: rgba(24, 21, 19, 0.84);
+  border: 1px solid rgba(181, 147, 82, 0.25);
+  color: rgba(241, 235, 224, 0.86);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Stacked letter card tray thumbnail */
+.letter-card {
+  position: relative;
+  border-radius: 3px;
+  padding: 18px 18px 14px;
+  text-align: left;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.34),
+    0 2px 5px rgba(0, 0, 0, 0.22);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+.letter-card:hover {
+  transform: translateY(-6px) rotate(0deg) !important;
+  box-shadow:
+    0 20px 36px rgba(0, 0, 0, 0.45),
+    0 4px 10px rgba(0, 0, 0, 0.25);
+  z-index: 6 !important;
+}
+
+/* Subtle custom scrollbars */
+.paper-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.paper-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.paper-scroll::-webkit-scrollbar-thumb {
+  background: rgba(35, 32, 28, 0.18);
+  border-radius: 3px;
+}
+
+.paper-scroll.dark::-webkit-scrollbar-thumb {
+  background: rgba(212, 180, 115, 0.22);
+}
+
+/* Animations (use individual `translate` so centered `transform: translateX(-50%)` is never clobbered!) */
+@keyframes blink-cursor {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.cursor-blink {
+  animation: blink-cursor 1.1s steps(1, end) infinite;
+}
+
+@keyframes hit-flash {
+  from {
+    opacity: 0.22;
+    transform: translateY(-2px);
+    filter: brightness(1.3);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: brightness(1);
+  }
+}
+
+.glyph-hit {
+  animation: hit-flash 0.12s ease-out;
+}
+
+@keyframes row-rule-in {
+  from { opacity: 0; translate: 0 -4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.row-in {
+  animation: row-rule-in 0.24s ease-out both;
+}
+
+@keyframes spool-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spool-spinning {
+  animation: spool-spin 1.8s linear infinite;
+}
+
+@keyframes pulse-terracotta {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 118, 90, 0.55); }
+  50% { box-shadow: 0 0 0 10px rgba(224, 118, 90, 0); }
+}
+
+.live-ring {
+  animation: pulse-terracotta 1.35s ease-in-out infinite;
+}
+
+@keyframes fade-in-up {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.fade-in-up {
+  animation: fade-in-up 0.24s ease-out both;
+}
+
+@keyframes pen-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes sheet-roll-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(34px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sheet-roll-in {
+  animation: sheet-roll-in 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bell-ripple-anim {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(4.2);
+  }
+}
+
+.bell-ripple {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid #e6cc93;
+  animation: bell-ripple-anim 0.65s ease-out forwards;
+}
+
+.focus-fade {
+  transition: opacity 0.6s ease;
+}
+
+.focus-dimmed {
+  opacity: 0.16 !important;
+}
+
+.focus-dimmed:hover {
+  opacity: 1 !important;
+}
+
+/* Top paper soft mask where old lines roll away above the platen */
+.platen-sheet-mask {
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 4%, black 9%, black 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.45) 4%, black 9%, black 100%);
+}
+
+/* Opacity helpers */
+.opacity-45 { opacity: 0.45; }
+.opacity-50 { opacity: 0.5; }
+.opacity-65 { opacity: 0.65; }
+.opacity-75 { opacity: 0.75; }
+
+/* Embossed maker's mark */
+.embossed-mark {
+  color: rgba(35, 32, 28, 0.14);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  user-select: none;
+  pointer-events: none;
+}
+
+.embossed-mark.dark {
+  color: rgba(212, 180, 115, 0.16);
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.5);
+}
+
+/* Print / PDF output */
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .desk-surface {
+    background: #fff !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .drafting-sheet {
+    box-shadow: none !important;
+    transform: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  .paper-scroll {
+    overflow: visible !important;
+    height: auto !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
