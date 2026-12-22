@@ -169,6 +169,10 @@ export function LetterBlockView({
   onDelete,
   onMove,
   onVoiceEdit,
+  onTextEditCommit,
+  onDragStart,
+  onDragOver,
+  onDrop,
 }: {
   block: LetterBlock;
   style: LetterStyle;
@@ -182,11 +186,17 @@ export function LetterBlockView({
   onDelete: () => void;
   onMove: (dir: -1 | 1) => void;
   onVoiceEdit: (block: LetterBlock) => void;
+  onTextEditCommit?: (before: string, after: string) => void;
+  onDragStart?: (index: number) => void;
+  onDragOver?: (e: React.DragEvent, index: number) => void;
+  onDrop?: (index: number) => void;
 }) {
   const [hovered, setHovered] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [editStartText, setEditStartText] = useState('');
   const [showRaw, setShowRaw] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
 
   const isDark = darkMode || getPaper(style.paper).dark;
   const effectiveStyle: LetterStyle = isDark ? { ...style, paper: 'obsidian' } : style;
@@ -235,13 +245,49 @@ export function LetterBlockView({
 
   return (
     <div
+      draggable={!editing}
+      onDragStart={() => onDragStart?.(index)}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+        onDragOver?.(e, index);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        onDrop?.(index);
+      }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
         position: 'relative',
         marginBottom: block.kind === 'title' ? fontSize * 1.15 : fontSize * 0.9,
+        borderTop: dragOver ? `2px solid ${redHex}` : '2px solid transparent',
+        paddingTop: dragOver ? 4 : 0,
+        transition: 'border-color 0.15s ease',
       }}
     >
+      {/* Drag grip handle on left margin */}
+      {hovered && !editing && !isRevealing && (
+        <span
+          className="no-print"
+          title="Drag to reorder block"
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: -22,
+            top: 2,
+            fontSize: 13,
+            color: inkHex,
+            opacity: 0.35,
+            cursor: 'grab',
+            userSelect: 'none',
+          }}
+        >
+          ⋮⋮
+        </span>
+      )}
       {/* Subtle hover action pill */}
       {hovered && !isRevealing && (
         <div
@@ -384,9 +430,19 @@ export function LetterBlockView({
           <AutoTextarea
             value={block.text}
             onChange={(val) => onUpdate({ ...block, text: val, struckIndices: undefined })}
-            onBlur={() => setEditing(false)}
+            onBlur={() => {
+              setEditing(false);
+              if (block.aiComposed && editStartText && editStartText !== block.text) {
+                onTextEditCommit?.(editStartText, block.text);
+              }
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setEditing(false);
+              if (e.key === 'Escape') {
+                setEditing(false);
+                if (block.aiComposed && editStartText && editStartText !== block.text) {
+                  onTextEditCommit?.(editStartText, block.text);
+                }
+              }
             }}
             className="font-type"
             style={{
@@ -397,7 +453,10 @@ export function LetterBlockView({
           />
         ) : (
           <p
-            onClick={() => setEditing(true)}
+            onClick={() => {
+              setEditStartText(block.text);
+              setEditing(true);
+            }}
             className="font-type"
             style={{
               margin: 0,
