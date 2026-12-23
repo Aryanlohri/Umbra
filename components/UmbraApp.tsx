@@ -19,6 +19,7 @@ import {
 import { soundEngine } from '@/lib/audio';
 import { decodeShareLetter } from '@/lib/share';
 import { downloadMarkdown } from '@/lib/export';
+import { isDesktopApp, listenDesktopEvent } from '@/lib/desktop';
 import { DeskBackdrop } from './PaperChrome';
 import { InkSpreadEvent, InkSpreadOverlay } from './InkSpreadOverlay';
 import { StudioView } from './StudioView';
@@ -437,6 +438,23 @@ export default function UmbraApp() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [handleNewLetter, handleTriggerInkDarkMode, showPalette]);
+
+  // Listen for native Tauri v2 tray & global shortcut events when packaged as a Windows app.
+  useEffect(() => {
+    if (!isDesktopApp()) return;
+    let active = true;
+    const unsubs: (() => void)[] = [];
+    void listenDesktopEvent('umbra://new-sheet', () => {
+      if (active) handleNewLetter();
+    }).then((fn) => unsubs.push(fn));
+    void listenDesktopEvent('umbra://toggle-ink', () => {
+      if (active) handleTriggerInkDarkMode(window.innerWidth / 2, window.innerHeight / 2);
+    }).then((fn) => unsubs.push(fn));
+    return () => {
+      active = false;
+      for (const u of unsubs) u();
+    };
+  }, [handleNewLetter, handleTriggerInkDarkMode]);
 
   const activeLetters = letters.filter((l) => !l.deletedAt);
   const activeLetter = activeLetters.find((l) => l.id === selectedId) ?? null;
