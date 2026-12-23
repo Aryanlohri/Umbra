@@ -92,7 +92,10 @@ function OptionStrip<T extends string | number>({
             <button
               key={String(opt.id)}
               type="button"
-              onClick={() => onChange(opt.id)}
+              onClick={() => {
+                soundEngine.play(opt.id === 'red' || opt.id === 'black' ? 'ribbon' : 'clip');
+                onChange(opt.id);
+              }}
               className="font-ui tactile"
               style={{
                 display: 'inline-flex',
@@ -406,6 +409,7 @@ export function StudioView({
               </div>
 
               <div
+                className="desk-search"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -415,7 +419,7 @@ export function StudioView({
                   background: 'rgba(255,255,255,0.07)',
                   border: '1px solid rgba(212,180,115,0.22)',
                   color: '#efe8db',
-                  minWidth: 230,
+                  minWidth: 240,
                 }}
               >
                 <IconSearch size={13} className="opacity-65" />
@@ -426,6 +430,17 @@ export function StudioView({
                   className="font-ui"
                   style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', fontSize: 12, color: '#efe8db' }}
                 />
+                {query && (
+                  <button
+                    type="button"
+                    className="copy-pop tactile"
+                    onClick={() => setQuery('')}
+                    aria-label="Clear search"
+                    style={{ background: 'none', border: 'none', padding: 0, fontSize: 14, lineHeight: 1, color: '#d4b473', opacity: 0.78 }}
+                  >
+                    ×
+                  </button>
+                )}
               </div>
             </div>
 
@@ -499,7 +514,7 @@ export function StudioView({
                       <button
                         type="button"
                         onClick={() => onOpenLetter(note.id)}
-                        className="letter-card"
+                        className={`letter-card ${settings.paperRuling === 'blank' ? '' : `ruling-${settings.paperRuling} ${isDark ? 'dark' : ''}`}`}
                         style={{
                           width: '100%',
                           minHeight: 224,
@@ -639,11 +654,14 @@ export function StudioView({
               <FastenerMark fastener={settings.fastener} dark={isDark} />
 
               {deskPage ? (
-                <div>
+                <div key={deskPage} className="subpage-in">
                   <button
                     type="button"
-                    onClick={() => setDeskPage(null)}
-                    className="font-ui"
+                    onClick={() => {
+                      soundEngine.play('clip');
+                      setDeskPage(null);
+                    }}
+                    className="font-ui tactile"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: 'none', border: 'none', padding: 0, fontSize: 12, opacity: 0.72, marginBottom: 16 }}
                   >
                     <IconArrowLeft size={14} /> Desk
@@ -684,6 +702,15 @@ export function StudioView({
                         subtitle="Or click the Eclipse / Ink button in the top bar anytime"
                         onClick={() => onToggleDarkMode(window.innerWidth / 2, window.innerHeight / 2)}
                         toggleValue={settings.darkMode}
+                      />
+                      <Row
+                        title="Skip opening eclipse"
+                        subtitle="Open straight onto your Tray on reload"
+                        onClick={() => {
+                          soundEngine.play('clip');
+                          onUpdateSettings({ skipSplash: !settings.skipSplash });
+                        }}
+                        toggleValue={settings.skipSplash}
                       />
                     </div>
                   )}
@@ -996,7 +1023,7 @@ export function StudioView({
                   )}
                 </div>
               ) : (
-                <>
+                <div key="desk-root" className="view-enter">
                   <h1 className="font-brand" style={{ margin: '0 0 6px', fontSize: 36, fontWeight: 400, letterSpacing: '-0.02em' }}>
                     Desk settings
                   </h1>
@@ -1018,7 +1045,7 @@ export function StudioView({
                   <Row icon={<IconArchive size={15} />} title="Backup & import" subtitle="JSON backup or notype pages.json import" onClick={() => setDeskPage('archive')} />
                   <Row icon={<IconTrash size={15} />} title="Recently Deleted" subtitle={deletedLetters.length === 0 ? 'Empty' : `${deletedLetters.length} waiting`} onClick={() => setDeskPage('deleted')} />
                   <Row icon={<IconInfo size={15} />} title="About Umbra" subtitle="Drafting desk & voice typewriter" onClick={() => setDeskPage('about')} />
-                </>
+                </div>
               )}
             </PaperSurface>
           </div>

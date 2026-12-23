@@ -16,10 +16,12 @@ import { parseImportedLetters } from '../lib/export';
 import { decodeShareLetter, encodeShareLetter } from '../lib/share';
 import {
   createLetter,
+  formatReadTime,
   letterCharCount,
   letterPlainText,
   letterTitle,
   letterToMarkdown,
+  letterWordCount,
   uid,
 } from '../lib/types';
 
@@ -161,6 +163,10 @@ describe('types & export import helpers', () => {
     assert.equal(letterTitle(letter), 'Autumn Memo');
     assert.ok(letterPlainText(letter).includes('AUTUMN MEMO'));
     assert.ok(letterCharCount(letter) > 20);
+    assert.ok(letterWordCount(letter) >= 6);
+    assert.equal(formatReadTime(0), '0 min read');
+    assert.equal(formatReadTime(220), '1 min read');
+    assert.equal(formatReadTime(450), '3 min read');
     const md = letterToMarkdown(letter);
     assert.ok(md.includes('# Autumn Memo'));
     assert.ok(md.includes('```mermaid'));

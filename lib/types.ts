@@ -478,6 +478,18 @@ export function letterCharCount(letter: UmbraLetter): number {
   return count;
 }
 
+export function letterWordCount(letter: UmbraLetter): number {
+  const plain = letterPlainText(letter).trim();
+  if (!plain) return 0;
+  return plain.split(/\s+/).filter(Boolean).length;
+}
+
+export function formatReadTime(words: number): string {
+  if (words <= 0) return '0 min read';
+  const mins = Math.max(1, Math.ceil(words / 220));
+  return `${mins} min read`;
+}
+
 export function letterToMarkdown(letter: UmbraLetter): string {
   const body = letter.blocks
     .map((b) => {

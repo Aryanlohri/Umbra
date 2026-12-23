@@ -14,12 +14,14 @@ import {
   UmbraLetter,
   UmbraSettings,
   blockPlainText,
+  formatReadTime,
   getEffectiveInkHex,
   getMargin,
   getScale,
   letterCharCount,
   letterPlainText,
   letterToMarkdown,
+  letterWordCount,
   uid,
 } from '@/lib/types';
 import { soundEngine } from '@/lib/audio';
@@ -45,6 +47,7 @@ import { HistoryDrawer } from './HistoryDrawer';
 import { LetterBlockView } from './blocks/LetterBlockView';
 import {
   IconArrowLeft,
+  IconBell,
   IconClose,
   IconDoc,
   IconGrid,
@@ -107,6 +110,7 @@ export function LetterView({
   const [cursorXPercent, setCursorXPercent] = useState(0.14);
   const [composingAI, setComposingAI] = useState(false);
   const [wideViewport, setWideViewport] = useState(false);
+  const [metricMode, setMetricMode] = useState<'chars' | 'words' | 'time'>('chars');
   const [activeReveal, setActiveReveal] = useState<{ blockId: string; count: number; total: number } | null>(null);
 
   const [voiceEditTarget, setVoiceEditTarget] = useState<LetterBlock | null>(null);
@@ -139,6 +143,8 @@ export function LetterView({
   const marginCfg = getMargin(letter.style.margin);
   const baseFontSize = Math.round(15.5 * scaleCfg.factor);
   const charCount = letterCharCount(letter);
+  const wordCount = letterWordCount(letter);
+  const readTimeLabel = formatReadTime(wordCount);
   const pageCountEstimate = Math.max(1, Math.ceil(Math.max(1, charCount) / 1800));
   const currentRibbon = settings.ribbonInkMode;
   const topBarInk = isFullPaper && !isDark ? '#23201c' : '#efe8db';
@@ -177,7 +183,7 @@ export function LetterView({
       if (!clean) return;
       const note: MarginNote = { id: uid(), text: clean, createdAt: new Date().toISOString(), color };
       onUpdateLetter((prev) => ({ ...prev, marginNotes: [...(prev.marginNotes ?? []), note] }), false);
-      soundEngine.play('key');
+      soundEngine.play('clip');
       showFlash('Pinned margin note');
     },
     [onUpdateLetter, showFlash],
@@ -205,7 +211,7 @@ export function LetterView({
   const toggleRibbon = useCallback(() => {
     const next = settingsRef.current.ribbonInkMode === 'red' ? 'black' : 'red';
     onUpdateSettings({ ribbonInkMode: next });
-    soundEngine.play('key');
+    soundEngine.play('ribbon');
     showFlash(next === 'red' ? 'Terracotta red ribbon engaged' : 'Iron-gall black ribbon engaged');
   }, [onUpdateSettings, showFlash]);
 
@@ -422,7 +428,7 @@ export function LetterView({
       if (cmd) {
         if (cmd.type === 'ribbon') {
           onUpdateSettings({ ribbonInkMode: cmd.mode });
-          soundEngine.play('key');
+          soundEngine.play('ribbon');
           showFlash(cmd.mode === 'red' ? 'Terracotta red ribbon engaged' : 'Iron-gall black ribbon engaged');
           return;
         }
@@ -765,6 +771,7 @@ export function LetterView({
     const ids = PAPER_RULINGS.map((r) => r.id);
     const next = ids[(ids.indexOf(settings.paperRuling) + 1) % ids.length];
     onUpdateSettings({ paperRuling: next });
+    soundEngine.play('clip');
     showFlash(`Paper: ${PAPER_RULINGS.find((r) => r.id === next)?.label}`);
   };
 
@@ -772,8 +779,36 @@ export function LetterView({
     const ids = FASTENERS.map((f) => f.id);
     const next = ids[(ids.indexOf(settings.fastener) + 1) % ids.length];
     onUpdateSettings({ fastener: next });
+    soundEngine.play('clip');
     showFlash(`Fastener: ${FASTENERS.find((f) => f.id === next)?.label}`);
   };
+
+  const handleKnobFeedLine = useCallback(() => {
+    soundEngine.wake();
+    soundEngine.play('feed');
+    triggerFeedBump();
+    triggerFocusPulse();
+    setStrikeTick((t) => t + 1);
+    onUpdateLetter((prev) => {
+      const blocks = [...prev.blocks];
+      const last = blocks[blocks.length - 1];
+      if (last && last.kind === 'text') {
+        blocks[blocks.length - 1] = { ...last, text: last.text + '\n' };
+      } else {
+        blocks.push({ id: uid(), kind: 'text', text: '\n' });
+      }
+      return { ...prev, blocks };
+    }, false);
+  }, [onUpdateLetter, triggerFeedBump, triggerFocusPulse]);
+
+  const metricLabel =
+    metricMode === 'chars'
+      ? settings.puristMode
+        ? `${charCount.toLocaleString()} / ${PURIST_CHAR_LIMIT}`
+        : `${charCount.toLocaleString()} · p.${pageCountEstimate}`
+      : metricMode === 'words'
+        ? `${wordCount.toLocaleString()} ${wordCount === 1 ? 'word' : 'words'}`
+        : readTimeLabel;
 
   const handleExportPNG = async (preset: 'sheet' | 'story' | 'card-4x5' | 'card-16x9') => {
     setOpenMenu(null);
@@ -840,7 +875,12 @@ export function LetterView({
           gap: 10,
           padding: '0 22px',
           color: topBarInk,
-          transition: 'color 0.25s ease, opacity 0.6s ease',
+          background: isFullPaper
+            ? isDark
+              ? 'linear-gradient(180deg, rgba(22,20,25,0.82) 0%, rgba(22,20,25,0.34) 68%, rgba(22,20,25,0) 100%)'
+              : 'linear-gradient(180deg, rgba(241,235,224,0.84) 0%, rgba(241,235,224,0.32) 68%, rgba(241,235,224,0) 100%)'
+            : undefined,
+          transition: 'color 0.25s ease, opacity 0.6s ease, background 0.3s ease',
         }}
       >
         <button
@@ -902,10 +942,28 @@ export function LetterView({
           Notes{marginNotes.length > 0 ? ` (${marginNotes.length})` : ''}
         </button>
 
-        <span className="font-ui" style={{ fontSize: 11, opacity: 0.6, fontVariantNumeric: 'tabular-nums' }}>
-          {charCount.toLocaleString()}
-          {settings.puristMode ? ` / ${PURIST_CHAR_LIMIT}` : ` · p.${pageCountEstimate}`}
-        </span>
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.play('clip');
+            setMetricMode((m) => (m === 'chars' ? 'words' : m === 'words' ? 'time' : 'chars'));
+          }}
+          className="font-ui tactile"
+          title="Click to cycle characters, word count & reading time"
+          style={{
+            background: 'none',
+            border: 'none',
+            padding: '3px 6px',
+            fontSize: 11,
+            opacity: 0.68,
+            fontVariantNumeric: 'tabular-nums',
+            color: topBarInk,
+          }}
+        >
+          <span key={metricMode} className="copy-pop">
+            {metricLabel}
+          </span>
+        </button>
 
         <button
           type="button"
@@ -935,18 +993,19 @@ export function LetterView({
           </button>
           {openMenu === 'share' && (
             <div
-              className="fade-in-up"
+              className="menu-pop"
               style={{
                 position: 'absolute',
                 right: 0,
                 top: 34,
-                minWidth: 242,
-                borderRadius: 8,
-                padding: 6,
+                minWidth: 250,
+                borderRadius: 10,
+                padding: 7,
                 background: 'rgba(26,22,20,0.97)',
-                border: '1px solid rgba(212,180,115,0.28)',
-                boxShadow: '0 14px 32px rgba(0,0,0,0.52)',
+                border: '1px solid rgba(212,180,115,0.32)',
+                boxShadow: '0 20px 44px rgba(0,0,0,0.58), inset 0 1px 0 rgba(255,244,218,0.08)',
                 color: '#efe8db',
+                zIndex: 35,
               }}
             >
               {[
@@ -976,6 +1035,19 @@ export function LetterView({
         </div>
       </header>
 
+      {/* Click-outside dismissal scrim for floating popovers */}
+      {(openMenu || showMarginPanel) && (
+        <div
+          className="no-print"
+          aria-hidden="true"
+          onClick={() => {
+            setOpenMenu(null);
+            setShowMarginPanel(false);
+          }}
+          style={{ position: 'fixed', inset: 0, zIndex: 22 }}
+        />
+      )}
+
       {/* Main Writing Stage */}
       <div
         style={{
@@ -990,12 +1062,13 @@ export function LetterView({
           paddingLeft: isFullPaper ? 0 : 28,
           paddingRight: isFullPaper ? 0 : 28,
           paddingBottom: isFullPaper ? 82 : 94,
+          transition: 'padding 0.42s cubic-bezier(0.19, 1, 0.22, 1)',
         }}
       >
         <div
           key={letter.id}
           className="sheet-roll-in"
-          style={{ position: 'relative', width: '100%', maxWidth: isFullPaper ? '100%' : 816, height: '100%', display: 'flex', flexDirection: 'column' }}
+          style={{ position: 'relative', width: '100%', maxWidth: isFullPaper ? '100%' : 816, height: '100%', display: 'flex', flexDirection: 'column', transition: 'max-width 0.44s cubic-bezier(0.19, 1, 0.22, 1)' }}
         >
           {!isFullPaper && (
             <>
@@ -1007,7 +1080,14 @@ export function LetterView({
           <div
             ref={sheetRef}
             className={isFullPaper ? '' : `drafting-sheet ${isDark ? 'dark-sheet' : ''}`}
-            style={{ position: 'relative', flex: 1, minHeight: 0, borderRadius: isFullPaper ? 0 : '3px 3px 0 0', overflow: 'visible' }}
+            style={{
+              position: 'relative',
+              flex: 1,
+              minHeight: 0,
+              borderRadius: isFullPaper ? 0 : '3px 3px 0 0',
+              overflow: 'visible',
+              transition: 'border-radius 0.35s cubic-bezier(0.19, 1, 0.22, 1), box-shadow 0.35s ease',
+            }}
           >
             {!isFullPaper && <FastenerMark fastener={settings.fastener} dark={isDark} />}
 
@@ -1159,8 +1239,8 @@ export function LetterView({
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minHeight: 24, marginTop: 2 }}>
                       <span
                         ref={endRef}
-                        className={listeningOrBusy ? undefined : 'cursor-blink'}
-                        style={{ display: 'inline-block', width: 2, height: baseFontSize * 1.12, background: currentRibbon === 'red' ? redHex : isDark ? '#d4b473' : '#23201c' }}
+                        className={listeningOrBusy ? undefined : 'cursor-nib'}
+                        style={{ display: 'inline-block', width: 2, height: baseFontSize * 1.12, background: currentRibbon === 'red' ? redHex : isDark ? '#d4b473' : '#23201c', transition: 'background-color 0.25s ease' }}
                       />
                       {(listeningOrBusy || speech.statusNote) && (
                         <span className="font-ui no-print" aria-live="polite" style={{ fontSize: 11, letterSpacing: '0.08em', color: redHex }}>
@@ -1193,6 +1273,7 @@ export function LetterView({
             darkMode={isDark}
             fullWidth={isFullPaper}
             onToggleRibbon={toggleRibbon}
+            onFeedLine={handleKnobFeedLine}
           />
         </div>
       </div>
@@ -1200,7 +1281,7 @@ export function LetterView({
       {/* Margin Notes editor popover */}
       {showMarginPanel && (
         <div
-          className="no-print fade-in-up"
+          className="no-print menu-pop"
           style={{
             position: 'fixed',
             right: 22,
@@ -1269,7 +1350,7 @@ export function LetterView({
       {/* Auto-learning vocabulary suggestion chip */}
       {vocabSuggestion && (
         <div
-          className="no-print fade-in-up font-ui"
+          className="no-print menu-pop font-ui"
           style={{
             position: 'fixed',
             left: '50%',
@@ -1309,7 +1390,7 @@ export function LetterView({
       {/* Voice Edit diff preview */}
       {voiceEditDiff && (
         <div
-          className="no-print fade-in-up"
+          className="no-print menu-pop"
           style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', top: 64, zIndex: 35, width: 'min(520px, 92vw)', padding: 16, borderRadius: 10, background: '#1c1816', border: '1px solid rgba(212,180,115,0.4)', boxShadow: '0 18px 40px rgba(0,0,0,0.55)', color: '#efe8db' }}
         >
           <div className="font-ui" style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.14em', color: '#e0765a', marginBottom: 8 }}>
@@ -1413,7 +1494,7 @@ export function LetterView({
 
       {showTextDock && (
         <div
-          className="no-print fade-in-up"
+          className="no-print menu-pop"
           style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 88, zIndex: 26, width: 'min(580px, 92vw)', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 10, background: 'rgba(24,20,18,0.95)', border: '1px solid rgba(212,180,115,0.32)', boxShadow: '0 10px 28px rgba(0,0,0,0.45)', color: '#efe8db' }}
         >
           <textarea
@@ -1486,15 +1567,35 @@ export function LetterView({
           <button
             type="button"
             className="dock-icon-btn"
+            style={{ ...dockIconBtn, color: settings.soundEnabled ? 'inherit' : '#e0765a', opacity: settings.soundEnabled ? 0.78 : 0.92 }}
+            onClick={() => {
+              const next = !settings.soundEnabled;
+              onUpdateSettings({ soundEnabled: next });
+              if (next) {
+                soundEngine.configure(true, settings.soundVolume, settings.soundProfile);
+                soundEngine.play('clip', true);
+              }
+              showFlash(next ? 'Mechanical sound on' : 'Mechanical sound muted');
+            }}
+            title={settings.soundEnabled ? 'Mute typewriter sound' : 'Unmute typewriter sound'}
+          >
+            <IconBell size={14} muted={!settings.soundEnabled} />
+          </button>
+          <button
+            type="button"
+            className="dock-icon-btn"
             style={{ ...dockIconBtn, color: settings.lampOn ? '#f0daa6' : 'inherit', opacity: settings.lampOn ? 1 : 0.78 }}
-            onClick={() => onUpdateSettings({ lampOn: !settings.lampOn })}
+            onClick={() => {
+              soundEngine.play('clip');
+              onUpdateSettings({ lampOn: !settings.lampOn });
+            }}
             title="Toggle desk reading lamp"
           >
             <IconLamp size={15} filled={settings.lampOn} />
           </button>
 
           {openMenu === 'paper' && (
-            <div className="fade-in-up" style={{ position: 'absolute', right: 0, bottom: 50, minWidth: 196, borderRadius: 8, padding: 8, background: 'rgba(26,22,20,0.96)', border: '1px solid rgba(212,180,115,0.32)', boxShadow: '0 14px 32px rgba(0,0,0,0.52)', color: '#efe8db' }}>
+            <div className="menu-pop" style={{ position: 'absolute', right: 0, bottom: 50, minWidth: 204, borderRadius: 10, padding: 8, background: 'rgba(26,22,20,0.97)', border: '1px solid rgba(212,180,115,0.32)', boxShadow: '0 20px 44px rgba(0,0,0,0.58), inset 0 1px 0 rgba(255,244,218,0.08)', color: '#efe8db' }}>
               <div className="font-ui" style={{ fontSize: 9.5, letterSpacing: '0.14em', opacity: 0.55, padding: '2px 8px 4px', textTransform: 'uppercase' }}>Paper tone</div>
               {PAPER_TONES.filter((p) => p.id !== 'obsidian').map((p) => (
                 <button
@@ -1534,6 +1635,9 @@ export function LetterView({
           aria-label={speech.listening ? 'Stop dictation' : 'Start dictation'}
           title={speech.listening ? 'Stop recording' : 'Tap to talk (or hold Space)'}
           className={`talk-keycap ${speech.listening ? 'pressed live-ring' : ''}`}
+          style={{
+            ['--audio-scale' as string]: String(1 + Math.min(0.45, speech.audioLevel * 0.55)),
+          }}
         >
           {speech.listening ? <IconStop size={15} /> : <IconMic size={16} />}
           <span className="font-ui" style={{ fontSize: 7.5, letterSpacing: '0.1em', fontWeight: 600 }}>
