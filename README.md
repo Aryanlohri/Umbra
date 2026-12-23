@@ -1,69 +1,129 @@
-# Umbra
+<div align="center">
 
-[![CI](https://github.com/Aryanlohri/Umbra/actions/workflows/check.yml/badge.svg)](https://github.com/Aryanlohri/Umbra/actions/workflows/check.yml)
+<a href="https://github.com/Aryanlohri/Umbra">
+  <img src="public/icon.svg" alt="Umbra icon — golden eclipse over a brass platen and terracotta ribbon" width="96" height="96" />
+</a>
 
-**A warm, tactile drafting desk and voice typewriter for the browser.**  
-Speak your thoughts into live graphite pencil, watch them strike into ink above a precision brass platen roller, and drop obsidian ink across the page when dusk arrives.
+<h1><em>umbra</em></h1>
 
-No account. No Umbra server. Local-first by design.
+<p>
+  <strong>A warm, tactile drafting desk and voice typewriter for the browser &amp; Windows.</strong><br />
+  Speak into live graphite pencil. Strike into iron-gall ink above a precision brass platen roller.<br />
+  Drop obsidian ink across the entire page when dusk arrives.
+</p>
+
+<p>
+  <a href="https://github.com/Aryanlohri/Umbra/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aryanlohri/Umbra/check.yml?branch=main&style=flat-square&label=CI&color=b59352&labelColor=201a16" alt="CI status" /></a>
+  <a href="https://github.com/Aryanlohri/Umbra/releases/latest"><img src="https://img.shields.io/github/v/release/Aryanlohri/Umbra?style=flat-square&label=release&color=b84a32&labelColor=201a16" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/Windows-2.7%20MB%20Tauri%20v2-d4b473?style=flat-square&labelColor=201a16" alt="Windows 2.7 MB Tauri v2" />
+  <img src="https://img.shields.io/badge/Next.js-15.5%20static-ede4d3?style=flat-square&labelColor=201a16" alt="Next.js 15.5 static export" />
+  <img src="https://img.shields.io/badge/runtime%20deps-0%20extra-8a6b32?style=flat-square&labelColor=201a16" alt="Zero extra runtime dependencies" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-b59352?style=flat-square&labelColor=201a16" alt="MIT License" /></a>
+</p>
+
+<p>
+  <sub>
+    <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
+    <a href="#web-vs-windows">Web vs Windows</a> &nbsp;·&nbsp;
+    <a href="#getting-started">Getting Started</a> &nbsp;·&nbsp;
+    <a href="#shortcuts--voice-commands">Shortcuts &amp; Voice</a> &nbsp;·&nbsp;
+    <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
+    <a href="#privacy--security">Privacy</a>
+  </sub>
+</p>
+
+<br />
+
+> *No account. No Umbra server. Local-first by design.*
+
+</div>
 
 ---
 
 ## Highlights
 
-### Drafting Desk & Precision Platen
-- **Original mechanical platen:** Framed cotton paper emerges upward out of a matte knurled rubber and aged-brass platen roller with **interactive fluted thumb knobs** (click either knob to feed a line forward), rotating knurled tread texture, brushed-brass glint sweeps, curved paper-emergence shadow, etched millimeter scale, and a **gliding brass sighting guide** with carriage-return flyback easing and audio-reactive glow.
-- **Exposed twin spools & woven two-tone ribbon:** Both ribbon spools rotate forward with every character struck and spin live with voice amplitude while recording. Flip between **Iron-gall Black** and **Terracotta Red** (`Ctrl+Shift+R`, the `BLK / RED` lever, or clicking either spool) to shift the physical fabric ribbon band inside the platen slot with a bespoke mechanical lever click.
-- **Right-margin bell & double chime ripple:** A brass margin stop emits dual concentric golden ripples in sync with the Web Audio bell right before the line wraps.
-- **Swappable desk mats, rulings & props:**
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>Brass Platen &amp; Ribbon</h3>
+      <p>Framed cotton paper emerges out of a knurled rubber and aged-brass platen with <strong>interactive fluted knobs</strong> (click to feed a line), rotating tread texture, twin ink spools, a woven <strong>Black ↔ Terracotta Red</strong> silk ribbon, double golden bell ripples, and a sighting needle that kicks with strike sparks.</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>Liquid Ink-Spread Dark Mode</h3>
+      <p>Press <strong>Ink / Dawn</strong> or <code>Ctrl+Shift+D</code> to watch a full-canvas multi-lobed obsidian ink blot bloom organically from the click point — with origin drop ring, capillary bleed, satellite droplets, wet meniscus sheen, and a synthesized wet-ink drop sound. Honors <code>prefers-reduced-motion</code>.</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>Voice-to-Ink &amp; AI</h3>
+      <p>Start zero-key with <strong>Browser Speech</strong> (live graphite pencil drafts), or connect <strong>Deepgram</strong> streaming, <strong>on-device Whisper</strong> (WebGPU/WASM), <strong>Groq Whisper</strong>, or local <strong>Ollama / LM Studio</strong> for hardened cleanup, structured blocks, and Voice Edit diffs.</p>
+    </td>
+  </tr>
+</table>
+
+### The Voice-to-Ink Pipeline
+
+```mermaid
+flowchart LR
+  A(("Mic / Typing")) --> B["Graphite Pencil Draft"]
+  B --> C{"Provider & Guards"}
+  C -->|"Browser / Deepgram"| D["Offline Dev Syntax"]
+  C -->|"Whisper + LLM"| E["Hallucination & Echo Guards"]
+  E --> F["Structured Blocks"]
+  D --> G["Iron-Gall / Terracotta Ink"]
+  F --> G
+  G --> H(("Carbon Copy · Exports · #s=… Share"))
+```
+
+### Everything Inside the Desk
+
+<details open>
+<summary><strong>Tactile Craft, Motion &amp; Audio</strong></summary>
+
+- **Full-paper default + Framed Desk toggle:** Write edge-to-edge on cotton paper with an adaptive top scroll scrim, or zoom out to the smoked-walnut desk with backing sheets and fasteners.
+- **Swappable surfaces & stationery:**
   - **Desk mats:** Smoked walnut · Olive felt · Charcoal slate · Cognac leather
-  - **Paper rulings:** Blank cotton · Dot grid · Ledger ruled · Graph *(mirrored live across stacked Tray cards)*
-  - **Sheet fasteners:** Brass clip · Binder clip · Cloth tape · Eclipse wax seal · Punched edge
-  - **Daylight paper tones:** Cream · Ivory · Grey · Kraft · Airmail · Obsidian
-  - **Diagonal window-blind shadow**, **auto-dim writing focus**, and optional **Skip opening eclipse** setting
-- **Stacked Card Tray:** Saved sheets fan out on the desk mat as tilted miniature paper cards with staggered entrance choreography, drifting backing sheets, live ruling previews, folio stamps (`NO. 01 · 22.12.26`), pinned state, **sheet tags & filter chips**, **full keyboard navigation** (`↑ ↓ ← →` / `Enter`), quick search, and an **Undo** toast when moving a sheet to Recently Deleted.
-- **Brass Command Palette (`Ctrl/Cmd + K`):** Jump instantly to any saved sheet or run desk actions (new sheet, flip ribbon, drop ink, toggle writing view, mute sound, open Desk settings, export Markdown) without leaving the keyboard.
-- **Responsive Mobile & Tablet Layout:** Tailored breakpoints (`<= 720px` / `<= 500px`), `viewport-fit=cover` safe-area insets, compact dock, and single-column Tray grid on phones with zero horizontal overflow.
-- **Tactile Micro-Interactions & Overlays:** Cinematic eclipse splash dissolve into the lit desk, `rAF`-throttled cursor-tracking warm lamp glow across the desk mat, golden sighting-needle **strike sparks** on every keystroke, horizontal silk sheen sweep across the ribbon, smooth breathing fountain-pen nib caret, clickable `chars` / `words` / `min read` counter, one-click dock mute toggle, right-sliding **History** drawer with clickable timeline dots & char deltas, **Desk reference** modal with beveled vintage keycaps, segmented 18-LED analog **VU meter** in `Speech & AI`, coordinated pen-draw SVG diagrams (outline → ghost pass → curve → arrowhead), hover-straightening margin notes, and shrinking hairline progress bars inside flash toasts — all honoring `prefers-reduced-motion`.
+  - **Paper tones:** Cream · Ivory · Grey · Kraft · Airmail · Obsidian
+  - **Rulings:** Blank cotton · Dot grid · Ledger ruled · Graph *(mirrored live across stacked Tray cards)*
+  - **Fasteners:** Brass clip · Binder clip · Cloth tape · Eclipse wax seal · Punched edge
+- **Bespoke Web Audio synthesizer (zero audio files):** `key`, `space`, `backspace`, `return` ratchet, margin `bell`, `feed` roller, `page` turn, wet `ink` drop, two-stage `ribbon` lever click, and `clip` detent tick — 4 deterministic takes per sound, 3 profiles (**Heavy Desktop**, **Travel Portable**, **Soft Felt Desk**), plus custom WAV/MP3 sample uploads.
+- **Crafted motion:** Eclipse splash curtain dissolve (*optional Skip setting*), `rAF`-throttled cursor-tracking warm lamp glow, carriage-return flyback easing, breathing fountain-pen nib caret, bouncing `[x]` checkboxes & copy checks, right-sliding **History** drawer with clickable timeline ticks, beveled vintage keycaps in **Desk reference**, 18-segment analog **VU meter** in `Speech & AI`, synchronized pen-draw SVG diagrams, and auto-dismiss toast progress bars.
 
-### Organic Ink-Spread Dark Mode
-Press the **Ink / Dawn** eclipse button in the top bar (or hit `Ctrl+Shift+D`) to watch the full-canvas multi-lobed liquid obsidian ink blot bloom organically from the click point across the entire viewport — complete with capillary bleed, satellite droplets, wet meniscus sheen, midpoint swap, soft paper absorption, and a synthesized wet-ink drop sound. Pressing **Dawn** clears the shadow back to daylight linen. Respects `prefers-reduced-motion`.
+</details>
 
-### Synthesized Mechanical Sound Engine
-Zero audio files to download — every sound is synthesized via Web Audio with 4 deterministic variations per sound:
-- `key`, `space`, `backspace`, `return` ratchet, margin `bell`, `feed` roller, `page` turn, wet `ink` drop, `ribbon` lever click, and `clip` detent tick
-- Three tunable machine profiles: **Heavy Desktop**, **Travel Portable**, and **Soft Felt Desk**
+<details>
+<summary><strong>Organization, Blocks, Exports &amp; Sharing</strong></summary>
 
-### Voice-to-Ink Dictation & AI Composition
-- **Zero-key default:** Built-in Browser Speech API gives instant live italic **graphite pencil** drafts that strike into ink when finalized.
-- **Deepgram real-time streaming:** Connect a Deepgram key for low-latency WebSocket streaming interim drafts in any modern browser.
-- **On-device Offline Whisper (WebGPU / WASM):** Lazy-loads `onnx-community/whisper-tiny.en` directly in the browser on first use — zero bundle bloat, zero audio leaving your laptop once cached.
-- **BYOK Whisper + LLM:** Connect **Groq** (`whisper-large-v3` + `openai/gpt-oss-20b`, free tier available) or any OpenAI-compatible server (**Ollama**, **LM Studio**) for:
-  - Accurate transcription with `MediaRecorder` + live audio metering, mic signal test widget, and 24 MB upload guard
-  - Hardened transcript guards: Whisper `no_speech_prob` hallucination & multilingual subtitle-credit filtering, `<think>` tag stripping, 12-word prompt-echo rejection, `EMPTY` distrust threshold, and rate-limit cooldown with fallback model switching
-  - Structured composition into `title`, `text`, `quote`, `code`, `table`, `checklist`, and hand-drawn `diagram` blocks
-  - Offline developer syntax (`"underscore"` → `_`, `"dash dash fix"` → `--fix`) and **auto-learning custom vocabulary** chips when you correct an AI-spelled word
-- **Hands-free machine voice commands:** Say `"red ribbon"`, `"black ribbon"`, `"drop ink"`, `"clear eclipse"`, `"margin note: …"`, `"new heading …"`, `"undo that"`, `"redo"`, or `"fresh sheet"`.
-- **Carbon Copy raw recovery & Revision History:** Every AI-composed block retains its original spoken transcript for one-click peek/revert, and the **History** timeline drawer lets you scrub and restore checkpoints anytime.
-- **Voice Edit Mode:** Click the mic icon on any block to rewrite or convert it by voice with a before/after diff preview before accepting.
+- **Brass Command Palette (`Ctrl/Cmd + K`):** Jump to any sheet or trigger actions (new sheet, flip ribbon, drop ink, toggle view, mute sound, open Desk settings, export Markdown) without leaving the keyboard.
+- **Stacked Card Tray:** Staggered tilted cards with folio stamps (`NO. 01 · 23.12.26`), pinned state, **tags & filter chips**, **full arrow-key navigation** (`↑ ↓ ← →` / `Enter`), quick search, live rulings, an **Undo** toast for Recently Deleted, and a subtle bottom-anchored Windows download footer.
+- **Directly editable structured blocks:** `title`, `text`, `quote`, `code` (with copy button), `table`, wrapping `checklist`, and hand-drawn SVG `diagram` — with **drag-and-drop reordering** (`⋮⋮`), **smart Markdown paste** (Slack/Notion/GitHub → Umbra blocks), **gutter Margin Notes**, and a keyboard-navigable **`/` slash menu**.
+- **Carbon Copy & History:** Every AI-composed block preserves its raw spoken transcript for one-click peek/revert, and checkpoints can be scrubbed and restored anytime.
+- **Voice Edit Mode:** Click the mic on any block to rewrite or convert it by voice with a before/after diff preview.
+- **Zero-backend Shareable Links (`#s=…`):** Compresses the active sheet (`deflate-raw` via `CompressionStream` with base64url fallback) straight into the URL hash fragment. Recipients view a read-only sheet with **Copy .md**, **Ink / Dawn**, and **Save copy to my desk** — nothing touches a server.
+- **Platen-framed Exports:** Copy plain text · Copy / Download **Markdown** (GFM tables, Mermaid diagrams & margin notes) · **Copy PNG card** to clipboard · Save **4:5**, **16:9**, **9:16 Stories** cards (with the Brass Platen rendered beneath) · Save full-sheet PNG · **Print / Save as PDF**.
+- **Installable Offline PWA + Responsive Mobile Layout:** `manifest.json`, eclipse SVG icon, shell-caching `sw.js`, `viewport-fit=cover` safe-area insets, and clean mobile/tablet breakpoints with zero horizontal overflow.
 
-### Directly Editable Structured Blocks & Power Features
-- **Full-paper default + Desk view toggle:** Write edge-to-edge on cotton paper with an adaptive top bar, or zoom back out to the framed walnut desk view anytime.
-- **Titles, prose, quotes, code blocks, tables, checklists & hand-drawn SVG diagrams** — plus **drag-and-drop block reordering** (`⋮⋮` grip), **smart Markdown paste** (Slack/Notion/GitHub → Umbra blocks), **gutter Margin Notes**, and a keyboard-navigable **`/` slash menu** (`↑` / `↓` / `Enter`).
-- **Custom sound packs:** Load your own recorded WAV/MP3 samples for `key`, `return`, and `bell` in **Desk → Machine sound**, or use the 3 synthesized machine profiles.
-- **Installable Offline PWA:** Includes `manifest.json`, eclipse SVG icon, and a shell-caching service worker (`sw.js`) so Umbra installs as a standalone frameless app window.
-- **Zero-backend Shareable Links (`#s=...`):** Open the Export menu → **Copy share link** to compress the active sheet (deflate-raw via `CompressionStream` with base64url fallback) right into the URL hash fragment. Recipients open a clean read-only preview with one-click **Copy .md** or **Save copy to my desk** — nothing is ever uploaded to a server.
-- **Platen-framed Exports:** Copy share link · Copy plain text · Copy / Download **Markdown** (with GFM tables, Mermaid diagrams & margin notes) · **Copy PNG Card to clipboard** · Save **4:5**, **16:9**, **9:16 Stories** cards (with the Brass Platen roller rendered right beneath the sheet!) · Save full sheet PNG · **Print / Save as PDF** (`@media print` stylesheet).
+</details>
+
+---
+
+## Web vs Windows
+
+| Capability | Web App (`out/`) | Windows App (Tauri v2) |
+| :--- | :--- | :--- |
+| **Footprint** | `57.6 kB` route *(static prerendered)* | **`2.70 MiB`** NSIS `.exe` · **`3.72 MiB`** `.msi` |
+| **Download page** | `/` *(instant drafting desk)* | `/download/` *(live platen demo & Dawn/Ink toggle)* |
+| **System tray menu** | — | Show, New sheet, Ink / Dawn, Quit |
+| **Global shortcut** | Inside tab | **`Ctrl + Shift + Space`** from anywhere |
+| **Storage & privacy** | IndexedDB / `localStorage` | Local WebView2 storage *(no Umbra server)* |
+| **Voice & AI engines** | Browser, Deepgram, Groq, Whisper, Ollama | Browser, Deepgram, Groq, Whisper, Ollama |
+| **Offline support** | PWA shell service worker | Built-in native desktop bundle |
+
+> **Latest installers:** Grab them from [GitHub Releases](https://github.com/Aryanlohri/Umbra/releases/latest) or the `/download/` landing page. Because builds are open-source and currently unsigned, Windows SmartScreen may prompt *"Windows protected your PC"* on first run — click **More info → Run anyway**, or build from source yourself.
 
 ---
 
 ## Getting Started
 
-### Prerequisites
-- Node.js 18+ and npm
-- Chrome or Edge recommended for the zero-key Browser Speech API (Groq Whisper / local Ollama work in any modern browser with `MediaRecorder`)
-
-### Run locally
+### Run Locally
 
 ```bash
 git clone https://github.com/Aryanlohri/Umbra.git
@@ -72,126 +132,149 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). *(Chrome or Edge recommended for the zero-key Browser Speech API; Groq Whisper, Deepgram, local Whisper, and Ollama work in any modern browser with `MediaRecorder`.)*
 
-### Verify, test & build
+### Verify, Test & Build
 
 ```bash
-npm run typecheck
-npm test
-npm run build
-npm run test:e2e   # Playwright Desktop Chrome + Pixel 7 mobile against static out/
-npm start          # Serves static out/ on http://127.0.0.1:3000
+npm run typecheck      # Strict TypeScript check
+npm test               # Native node:test unit suite (zero test framework deps)
+npm run build          # Static export -> out/
+npm run test:e2e       # Playwright E2E (Desktop Chrome + Pixel 7 mobile)
+npm start              # Zero-dependency static preview server for out/
 ```
 
-Unit tests run via Node's native `node:test` runner (zero test-framework dependencies), and Playwright E2E tests verify the built static bundle on both desktop and mobile viewports automatically in GitHub Actions on every push and pull request to `main`.
+### Build the Native Windows App (`src-tauri/`)
 
-### Deploy to Vercel or Cloudflare Pages
+```bash
+npm run desktop:dev    # Live Tauri v2 desktop window
+npm run desktop:build  # Release .exe, .msi & NSIS setup installers
+```
+
+See [src-tauri/README.md](src-tauri/README.md) for Windows prerequisites and outputs. Pushing a version tag (`git tag v0.1.0 && git push origin v0.1.0`) triggers [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml) to build and publish both installers automatically.
+
+### Deploy the Web App
+
 Umbra exports as a pure static site (`output: 'export'` → `out/`):
-- **Vercel:** Import the repo directly — `vercel.json` is preconfigured (`outputDirectory: "out"`).
-- **Cloudflare Pages:** Build command `npm run build`, output directory `out`.
+- **Vercel:** Import `Aryanlohri/Umbra` directly — [`vercel.json`](vercel.json) is preconfigured (`"framework": null`, `"outputDirectory": "out"`, `"cleanUrls": true`).
+- **Cloudflare Pages:** Build command `npm run build` · Output directory `out`.
 
-### Windows Desktop App (Tauri v2)
-Umbra compiles to a lightweight native Windows desktop app (`2.70 MiB` NSIS setup `.exe` / `3.72 MiB` `.msi`) with a system tray menu, global hotkey (`Ctrl+Shift+Space`), clipboard plugin, and zero-dependency runtime bridge (`lib/desktop.ts`).
-- **End-user download page:** `/download/` (linked quietly from the web Tray header & Desk → About, automatically hidden inside the installed desktop app) pulls the latest installers from [GitHub Releases](https://github.com/Aryanlohri/Umbra/releases/latest).
-- **Automated release workflow:** Pushing a version tag (`git tag v0.1.0 && git push origin v0.1.0`) triggers `.github/workflows/release-windows.yml` to build and publish both `.exe` and `.msi` installers automatically.
-- **Build locally:** Run `npm run desktop:dev` or `npm run desktop:build` — see [src-tauri/README.md](src-tauri/README.md).
+### Optional: Connect Groq Whisper & AI Composition
 
-### Optional: Enable Groq Whisper & AI Composition
 1. Open **Desk → Speech & AI**.
-2. Choose **Groq Whisper** (or **OpenAI-compatible / Local** for Ollama / LM Studio).
-3. Paste your API key (from [console.groq.com/keys](https://console.groq.com/keys)) or enter a `http://localhost:...` base URL.
-4. Click **Test connection** and return to any sheet.
+2. Choose **Groq Whisper** *(free tier at [console.groq.com/keys](https://console.groq.com/keys))*, **Deepgram Streaming**, **Local Whisper (Offline)**, or **OpenAI-compatible / Ollama**.
+3. Paste your API key or `http://localhost:...` endpoint, test your mic with the 18-segment VU meter, click **Test connection**, and return to any sheet.
 
 ---
 
-## Keyboard Shortcuts
+## Shortcuts & Voice Commands
 
 | Shortcut | Action |
-| --- | --- |
+| :--- | :--- |
 | `Ctrl` / `Cmd` + `K` | Open brass command palette |
 | Hold `Space` *(outside inputs)* | Push-to-talk dictation |
 | Type directly *(outside inputs)* | Strike keys onto the active sheet |
 | `/` *(outside inputs)* | Open block insert palette (`/title`, `/code`, `/table`, `/todo`, `/quote`, `/diagram`) |
 | `↑ ↓ ← →` / `Enter` *(on Tray)* | Navigate and open saved sheets |
-| `Ctrl` / `Cmd` + `Shift` + `D` | Drop ink / clear eclipse (dark & light mode transition) |
+| `Ctrl` / `Cmd` + `Shift` + `D` | Drop ink / clear eclipse (dark & light mode wash) |
 | `Ctrl` / `Cmd` + `Shift` + `R` | Flip two-tone ribbon (`BLK` ↔ `RED`) |
 | `Ctrl` / `Cmd` + `N` | Roll in a fresh blank sheet |
 | `Ctrl` / `Cmd` + `Z` / `Shift+Z` | Undo / Redo |
-| `Esc` | Close menus / cancel reveal / return to Tray |
+| `Ctrl` + `Shift` + `Space` *(Windows app)* | Bring Umbra to front & roll in a fresh sheet |
+| `?` / `Esc` | Toggle Desk reference / close active overlay (or return to Tray) |
+
+**Hands-free voice commands:** Say `"red ribbon"` · `"black ribbon"` · `"drop ink"` · `"clear eclipse"` · `"margin note: …"` · `"new heading …"` · `"undo that"` · `"redo"` · `"fresh sheet"`.
 
 ---
 
 ## Architecture
 
-Zero extra runtime dependencies beyond `next`, `react`, and `react-dom`:
+Zero extra runtime dependencies beyond `next`, `react`, and `react-dom`.
+
+<details>
+<summary><strong>Expand repository tree</strong></summary>
 
 ```text
 app/
-  layout.tsx                  # Self-hosted Fraunces, Courier Prime & IBM Plex Mono fonts
-  globals.css                 # Desk mats, rulings, keycap bevels, animations & print CSS
-  page.tsx                    # Entry point mounting UmbraApp
+  layout.tsx                    # Self-hosted Fraunces, Courier Prime & IBM Plex Mono fonts
+  globals.css                   # Desk mats, rulings, keycap bevels, motion, mobile & print CSS
+  page.tsx                      # Entry point mounting UmbraApp
+  download/page.tsx             # Static Windows download landing route (/download/)
 components/
-  UmbraApp.tsx                # App shell, state, IndexedDB hydration, Undo/Redo & shortcuts
-  StudioView.tsx              # Stacked Card Tray (Home) & folio Desk settings
-  LetterView.tsx              # Active drafting sheet, direct typing, auto-dim focus & voice
-  PlatenMechanism.tsx         # Rubber/brass platen roller, twin spools, fabric ribbon & guide
-  InkSpreadOverlay.tsx        # Full-viewport Canvas liquid ink-bleed theme transition
-  SharedSheetView.tsx         # Read-only preview for zero-backend #s=… share links
-  PaperChrome.tsx             # Desk backdrop, cursor lamp glow, paper surface & fasteners
-  MiniWidget.tsx              # Corner 3×5 quick index card
-  CommandPalette.tsx          # Ctrl/Cmd+K brass command & sheet jump palette
-  SlashMenu.tsx               # Keyboard-navigable / block insert palette
-  HistoryDrawer.tsx           # Revision checkpoint timeline drawer
-  ShortcutSheet.tsx           # Keyboard & voice command reference overlay
-  MicTester.tsx               # Live microphone level calibration widget
-  Icons.tsx                   # Crisp thin-stroke inline SVG icon set
+  UmbraApp.tsx                  # App shell, IndexedDB hydration, Undo/Redo, splash & desktop events
+  StudioView.tsx                # Stacked Card Tray, tags, keyboard nav & folio Desk settings
+  LetterView.tsx                # Active drafting sheet, metrics, auto-dim focus & dictation
+  DownloadLanding.tsx           # Interactive /download/ showcase with live platen & Dawn/Ink wash
+  PlatenMechanism.tsx           # Rubber/brass platen roller, fluted knobs, spools & silk ribbon
+  InkSpreadOverlay.tsx          # Full-viewport Canvas liquid ink-bleed theme transition
+  SharedSheetView.tsx           # Read-only preview for zero-backend #s=… share links
+  PaperChrome.tsx               # Desk backdrop, cursor lamp glow, cotton paper & fasteners
+  CommandPalette.tsx            # Ctrl/Cmd+K brass command & sheet jump palette
+  SlashMenu.tsx                 # Keyboard-navigable / block insert palette
+  HistoryDrawer.tsx             # Sliding revision timeline drawer with char deltas
+  ShortcutSheet.tsx             # Desk reference modal with beveled vintage keycaps
+  MiniWidget.tsx                # Corner 3×5 quick index card
+  MicTester.tsx                 # 18-segment analog VU meter widget
+  Icons.tsx                     # Crisp thin-stroke inline SVG icon set
   blocks/
-    LetterBlockView.tsx       # Inline-editable blocks, ribbon ink & Carbon Copy raw toggle
-    DiagramBlock.tsx          # Deterministic hand-drawn SVG flowchart layout & editor
+    LetterBlockView.tsx         # Editable blocks, wrapping todos, ribbon ink & Carbon Copy
+    DiagramBlock.tsx            # Deterministic hand-drawn SVG flowchart layout & editor
 lib/
-  types.ts                    # Domain types, palettes, presets, Markdown helpers & welcome note
-  store.ts                    # IndexedDB persistence with localStorage fallback & 30-day trash
-  paper.ts                    # Seamless procedural cotton-paper grain generator
-  audio.ts                    # Multi-take Web Audio synthesizer, profiles & custom sample loader
-  speech.ts                   # Pluggable Browser, Deepgram, Local Whisper & Groq/Ollama hook
-  commands.ts                 # Hands-free voice command parser & vocabulary learning detector
-  markdown.ts                 # Smart Markdown paste detection & block converter
-  transcript.ts               # Hallucination/subtitle filters, prompt-echo guard & slash parser
-  composer.ts                 # Structured LLM composer, fallback cooldown & Voice Edit Mode
-  export.ts                   # Canvas PNG/Stories renderer, Markdown, print & JSON/notype import
-  share.ts                    # Zero-backend #s=… deflate/base64url share-link codec
-  desktop.ts                  # Optional Tauri v2 runtime bridge (safe no-op on web)
+  types.ts                      # Domain types, palettes, tags, word/read-time & Markdown helpers
+  store.ts                      # IndexedDB persistence with localStorage fallback & 30-day trash
+  paper.ts                      # Seamless procedural cotton-paper grain generator
+  audio.ts                      # Multi-take Web Audio synthesizer, profiles & custom sample loader
+  speech.ts                     # Pluggable Browser, Deepgram, Local Whisper & Groq/Ollama hook
+  commands.ts                   # Hands-free voice command parser & vocabulary learning detector
+  markdown.ts                   # Smart Markdown paste detection & block converter
+  transcript.ts                 # Hallucination/subtitle guards, prompt-echo filter & slash parser
+  composer.ts                   # Structured LLM composer, fallback cooldown & Voice Edit Mode
+  export.ts                     # Canvas PNG/Stories renderer, Markdown, print & JSON/notype import
+  share.ts                      # Zero-backend #s=… deflate-raw/base64url share-link codec
+  desktop.ts                    # Optional Tauri v2 runtime bridge (no-op on web)
 scripts/
-  serve-out.mjs               # Zero-dependency static server for out/ & Playwright E2E
-src-tauri/                    # Tauri v2 Windows desktop app scaffold (tray + hotkey)
+  serve-out.mjs                 # Zero-dependency static server for out/ & Playwright E2E
+src-tauri/                      # Tauri v2 Windows desktop app (tray icon, hotkey, icons)
 tests/
-  core.test.ts                # Native node:test unit suite for pure domain & codec modules
-  e2e/umbra.spec.ts           # Playwright E2E smoke tests (Desktop Chrome + Pixel 7)
+  core.test.ts                  # Native node:test unit suite (10 tests across 6 suites)
+  e2e/umbra.spec.ts             # Playwright E2E tests (Desktop Chrome + Pixel 7 mobile)
+.github/workflows/
+  check.yml                     # CI: typecheck, unit tests, static build & Playwright E2E
+  release-windows.yml           # Tag-triggered Tauri v2 Windows installer release
 ```
+
+</details>
 
 ---
 
 ## Privacy & Security
 
-- **Local-first storage:** All letters and preferences stay in your browser's IndexedDB and `localStorage`.
-- **Direct provider requests:** Audio and text go strictly to the speech/LLM endpoint you configure — there is no Umbra backend, analytics, or hidden run log.
-- **Endpoint hardening:** Remote API base URLs require HTTPS (`http://` is restricted to `localhost`, `127.0.0.1`, and `::1`), redirects are disabled (`redirect: 'error'`), and provider error bodies are never echoed directly into the UI.
-- **Browser Speech API note:** Chrome's built-in speech recognition streams audio to Google's servers over the internet. If you want full local privacy, configure a local OpenAI-compatible server (Ollama / LM Studio / local Whisper) in **Desk → Speech & AI**.
-- **API keys:** When using BYOK cloud mode in the browser, keys are stored in local browser storage on your device — avoid entering sensitive keys on shared computers.
+- **Local-first storage:** Sheets and settings stay on your device in IndexedDB / `localStorage` (or local WebView2 storage in the desktop app).
+- **Direct provider calls:** Audio and text go strictly to the speech/LLM endpoint you configure — no Umbra backend, analytics, or telemetry.
+- **Endpoint hardening:** Remote API base URLs require HTTPS (`http://` is limited to `localhost`, `127.0.0.1`, and `::1`), redirects are disabled (`redirect: 'error'`), and raw provider error bodies are never echoed into the UI.
+- **Browser Speech API note:** Chrome's built-in speech recognition streams audio to Google's servers. For full offline privacy, choose **Local Whisper (Offline)** or a local Ollama / LM Studio endpoint in **Desk → Speech & AI**.
+- **API keys:** In BYOK browser mode, keys live in local browser storage on your device — avoid entering sensitive keys on shared computers.
 
 ---
 
 ## Roadmap
 
-1. **Web product (complete):** Static export (`out/`), full-canvas ink-spread dark mode, tactile micro-interactions, `Ctrl+K` command palette, sheet tags, Tray keyboard navigation, mobile/tablet responsiveness, offline PWA, zero-backend `#s=…` share links, unit tests, Playwright E2E suite, and GitHub Actions CI.
-2. **Windows desktop app (built!):** Compiled with Tauri v2 (`2.70 MiB` NSIS `.exe` & `3.72 MiB` `.msi`) with system tray icon, global `Ctrl+Shift+Space` hotkey, and `lib/desktop.ts` bridge — optional next upgrades are OS Credential Manager (`keyring`), Win32 auto-paste, and a GitHub Release installer workflow.
-3. **Public deploy & media:** Deploy `out/` to Vercel / Cloudflare Pages and embed a short ink-spread + typing demo GIF here.
+- [x] **Web product** — static export, ink-spread dark mode, tactile micro-interactions, `Ctrl+K` palette, tags, keyboard nav, mobile layout, offline PWA, `#s=…` share links, unit tests, Playwright E2E, and CI
+- [x] **Windows desktop app & distribution** — Tauri v2 build (`2.70 MiB` NSIS / `3.72 MiB` MSI), `/download/` showcase page, subtle Tray footer link, and automated GitHub Release workflow
+- [ ] **Windows native polish** — OS Credential Manager (`keyring`) for API keys, Win32 auto-paste into the active cursor, and an always-on-top native 3×5 quick card
+- [ ] **Showcase media** — embed a short ink-spread + platen typing demo GIF
 
-## Credits & Inspiration
+---
 
-Inspired by the tactile analog spirit and open-source dictation safeguards of [notype](https://github.com/nishant-Tiwari24/notype) by Nishant Tiwari — reimagined around a lit drafting desk, bottom brass platen roller, visible two-tone ribbon, organic ink-spread dark mode, and a local-first TypeScript/Next.js architecture.
+<div align="center">
 
-## License
+<sub>
+  Inspired by the analog spirit and dictation safeguards of <a href="https://github.com/nishant-Tiwari24/notype">notype</a> by Nishant Tiwari —<br />
+  reimagined around a lit drafting desk, bottom brass platen roller, woven two-tone ribbon, organic ink-spread dark mode, and a local-first TypeScript &amp; Tauri architecture.
+</sub>
 
-[MIT](LICENSE)
+<br /><br />
+
+<sub>Released under the <a href="LICENSE"><strong>MIT License</strong></a> · Crafted by <a href="https://github.com/Aryanlohri">Aryanlohri</a></sub>
+
+</div>
