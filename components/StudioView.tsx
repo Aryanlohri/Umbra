@@ -24,6 +24,7 @@ import {
 import { soundEngine } from '@/lib/audio';
 import { downloadBackupJSON, parseImportedLetters } from '@/lib/export';
 import { testConnection } from '@/lib/composer';
+import { isDesktopApp } from '@/lib/desktop';
 import { DeskBackdrop, EclipseButton, FastenerMark, FolioStamp, PaperSurface } from './PaperChrome';
 import { MicTester } from './MicTester';
 import {
@@ -184,7 +185,12 @@ export function StudioView({
   const [testStatus, setTestStatus] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [showDesktopLink, setShowDesktopLink] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setShowDesktopLink(!isDesktopApp());
+  }, []);
 
   const isDark = settings.darkMode;
   const sheetText = isDark ? '#ede4d3' : '#23201c';
@@ -396,6 +402,28 @@ export function StudioView({
         </nav>
 
         <span style={{ flex: 1 }} />
+
+        {showDesktopLink && (
+          <a
+            href="/download/"
+            className="font-ui tactile hide-mobile"
+            title="Download native Windows desktop app (2.7 MB)"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 11px',
+              borderRadius: 999,
+              border: '1px solid rgba(212,180,115,0.26)',
+              background: 'rgba(212,180,115,0.08)',
+              color: '#f0daa6',
+              fontSize: 10.5,
+              textDecoration: 'none',
+            }}
+          >
+            Windows ↓
+          </a>
+        )}
 
         <button
           type="button"
@@ -1160,6 +1188,26 @@ export function StudioView({
                       <p className="font-type" style={{ fontSize: 15, lineHeight: 1.7 }}>
                         A tactile drafting desk and voice typewriter built around light, shadow, and ink. Everything stays in your browser&apos;s IndexedDB — no account, no Umbra server, and carbon-copy recovery for every AI edit.
                       </p>
+                      {showDesktopLink && (
+                        <a
+                          href="/download/"
+                          className="font-ui tactile"
+                          style={{
+                            marginTop: 18,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 7,
+                            padding: '8px 16px',
+                            borderRadius: 999,
+                            background: '#b84a32',
+                            color: '#fff6ee',
+                            fontSize: 12,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          Download Umbra for Windows (2.7 MB) ↓
+                        </a>
+                      )}
                     </div>
                   )}
                 </div>
