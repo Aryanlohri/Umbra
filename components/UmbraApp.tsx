@@ -18,6 +18,7 @@ import {
 } from '@/lib/store';
 import { soundEngine } from '@/lib/audio';
 import { decodeShareLetter } from '@/lib/share';
+import { downloadMarkdown } from '@/lib/export';
 import { DeskBackdrop } from './PaperChrome';
 import { InkSpreadEvent, InkSpreadOverlay } from './InkSpreadOverlay';
 import { StudioView } from './StudioView';
@@ -25,6 +26,7 @@ import { LetterView } from './LetterView';
 import { SharedSheetView } from './SharedSheetView';
 import { MiniWidget } from './MiniWidget';
 import { ShortcutSheet } from './ShortcutSheet';
+import { CommandPalette, PaletteCommand } from './CommandPalette';
 
 type Screen = 'splash' | 'home' | 'desk' | 'letter';
 
@@ -127,6 +129,7 @@ export default function UmbraApp() {
   const [sharedLetter, setSharedLetter] = useState<UmbraLetter | null>(null);
   const [inkEvent, setInkEvent] = useState<InkSpreadEvent | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showPalette, setShowPalette] = useState(false);
   const [undoDelete, setUndoDelete] = useState<{ id: string; title: string } | null>(null);
   const undoDeleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inkSeqRef = useRef(0);
@@ -416,20 +419,24 @@ export default function UmbraApp() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const inInput = e.target instanceof HTMLElement && Boolean(e.target.closest('input, textarea, select, [contenteditable="true"]'));
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        soundEngine.play('clip');
+        setShowPalette((p) => !p);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         handleNewLetter();
       } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         handleTriggerInkDarkMode(window.innerWidth - 130, 28);
-      } else if (!inInput && e.key === '?') {
+      } else if (!inInput && !showPalette && e.key === '?') {
         e.preventDefault();
         setShowShortcuts((s) => !s);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleNewLetter, handleTriggerInkDarkMode]);
+  }, [handleNewLetter, handleTriggerInkDarkMode, showPalette]);
 
   const activeLetters = letters.filter((l) => !l.deletedAt);
   const activeLetter = activeLetters.find((l) => l.id === selectedId) ?? null;
@@ -460,6 +467,46 @@ export default function UmbraApp() {
   const canUndo = historyVersion >= 0 && undoStackRef.current.length > 0;
   const canRedo = historyVersion >= 0 && redoStackRef.current.length > 0;
 
+  const paletteCommands: PaletteCommand[] = [
+    { id: 'new', group: 'Actions', label: 'Roll in a fresh blank sheet', shortcut: 'Ctrl+N', run: handleNewLetter },
+    {
+      id: 'dark',
+      group: 'Actions',
+      label: settings.darkMode ? 'Clear eclipse (Light paper)' : 'Drop ink (Dark eclipse mode)',
+      shortcut: 'Ctrl+Shift+D',
+      run: () => handleTriggerInkDarkMode(window.innerWidth - 130, 28),
+    },
+    {
+      id: 'ribbon',
+      group: 'Actions',
+      label: settings.ribbonInkMode === 'red' ? 'Switch to Iron-gall black ribbon' : 'Switch to Terracotta red ribbon',
+      shortcut: 'Ctrl+Shift+R',
+      run: () => {
+        const next = settings.ribbonInkMode === 'red' ? 'black' : 'red';
+        handleUpdateSettings({ ribbonInkMode: next });
+        soundEngine.play('ribbon');
+      },
+    },
+    {
+      id: 'view',
+      group: 'Actions',
+      label: settings.writingView === 'full' ? 'Zoom out to Framed desk view' : 'Expand to Full paper writing view',
+      run: () => handleUpdateSettings({ writingView: settings.writingView === 'full' ? 'desk' : 'full' }),
+    },
+    {
+      id: 'sound',
+      group: 'Actions',
+      label: settings.soundEnabled ? 'Mute typewriter sound' : 'Unmute typewriter sound',
+      run: () => handleUpdateSettings({ soundEnabled: !settings.soundEnabled }),
+    },
+    { id: 'tray', group: 'Actions', label: 'Go to Paper tray', run: () => setScreen('home') },
+    { id: 'desk', group: 'Actions', label: 'Open Desk settings', run: () => setScreen('desk') },
+    { id: 'shortcuts', group: 'Actions', label: 'Open Desk reference', shortcut: '?', run: () => setShowShortcuts(true) },
+    ...(activeLetter && screen === 'letter'
+      ? [{ id: 'export-md', group: 'Actions' as const, label: 'Download current sheet as Markdown (.md)', run: () => downloadMarkdown(activeLetter) }]
+      : []),
+  ];
+
   return (
     <>
       {sharedLetter ? (
@@ -488,6 +535,8 @@ export default function UmbraApp() {
                 onDeleteForever={handleDeleteForever}
                 onTogglePin={handleTogglePin}
                 onImportLetters={handleImportLetters}
+                onOpenPalette={() => setShowPalette(true)}
+                disableHotkeys={showPalette || showShortcuts}
               />
             </div>
           )}
@@ -507,6 +556,7 @@ export default function UmbraApp() {
                 onUpdateLetter={handleUpdateLetter}
                 onUpdateSettings={handleUpdateSettings}
                 onToggleDarkMode={handleTriggerInkDarkMode}
+                disableHotkeys={showPalette || showShortcuts}
                 onBack={() => {
                   soundEngine.play('page');
                   setScreen('home');
@@ -577,6 +627,15 @@ export default function UmbraApp() {
             aria-hidden="true"
           />
         </div>
+      )}
+
+      {showPalette && (
+        <CommandPalette
+          letters={letters}
+          commands={paletteCommands}
+          onOpenLetter={handleOpenLetter}
+          onClose={() => setShowPalette(false)}
+        />
       )}
 
       {showShortcuts && <ShortcutSheet onClose={() => setShowShortcuts(false)} />}

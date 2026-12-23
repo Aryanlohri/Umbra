@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DESK_MATS,
   FASTENERS,
@@ -15,6 +15,8 @@ import {
   TYPE_SCALES,
   UmbraLetter,
   UmbraSettings,
+  collectAllTags,
+  filterLetters,
   letterCharCount,
   letterPlainText,
   letterTitle,
@@ -156,6 +158,8 @@ export function StudioView({
   onDeleteForever,
   onTogglePin,
   onImportLetters,
+  onOpenPalette,
+  disableHotkeys = false,
 }: {
   tab: 'home' | 'desk';
   setTab: (tab: 'home' | 'desk') => void;
@@ -170,8 +174,12 @@ export function StudioView({
   onDeleteForever: (id: string) => void;
   onTogglePin: (id: string) => void;
   onImportLetters: (imported: UmbraLetter[]) => void;
+  onOpenPalette: () => void;
+  disableHotkeys?: boolean;
 }) {
   const [query, setQuery] = useState('');
+  const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [focusIdx, setFocusIdx] = useState(-1);
   const [deskPage, setDeskPage] = useState<DeskSubpage>(null);
   const [testStatus, setTestStatus] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
@@ -183,12 +191,36 @@ export function StudioView({
   const accent = isDark ? '#d4b473' : '#b84a32';
   const divider = isDark ? 'rgba(212,180,115,0.16)' : 'rgba(35,32,28,0.1)';
 
-  const activeLetters = useMemo(() => {
-    const base = letters.filter((l) => !l.deletedAt);
-    const q = query.trim().toLowerCase();
-    if (!q) return base;
-    return base.filter((l) => `${letterTitle(l)} ${letterPlainText(l)}`.toLowerCase().includes(q));
-  }, [letters, query]);
+  const allTags = useMemo(() => collectAllTags(letters), [letters]);
+  const activeLetters = useMemo(() => filterLetters(letters, query, activeTag), [letters, query, activeTag]);
+
+  useEffect(() => {
+    setFocusIdx((cur) => (cur >= activeLetters.length ? activeLetters.length - 1 : cur));
+  }, [activeLetters.length]);
+
+  useEffect(() => {
+    if (tab !== 'home' || disableHotkeys) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target;
+      if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!activeLetters.length) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        soundEngine.play('clip');
+        setFocusIdx((i) => (i + 1) % activeLetters.length);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        soundEngine.play('clip');
+        setFocusIdx((i) => (i <= 0 ? activeLetters.length - 1 : i - 1));
+      } else if (e.key === 'Enter' && focusIdx >= 0 && activeLetters[focusIdx]) {
+        e.preventDefault();
+        onOpenLetter(activeLetters[focusIdx].id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeLetters, disableHotkeys, focusIdx, onOpenLetter, tab]);
 
   const deletedLetters = useMemo(
     () =>
@@ -365,6 +397,26 @@ export function StudioView({
 
         <span style={{ flex: 1 }} />
 
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className="font-ui tactile hide-mobile"
+          title="Command palette (Ctrl/Cmd + K)"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '5px 10px',
+            borderRadius: 999,
+            border: '1px solid rgba(241,235,224,0.18)',
+            background: 'rgba(241,235,224,0.06)',
+            color: 'rgba(239,232,219,0.72)',
+            fontSize: 10.5,
+          }}
+        >
+          <IconSearch size={12} /> <span>Ctrl+K</span>
+        </button>
+
         <EclipseButton darkMode={isDark} onTrigger={onToggleDarkMode} />
 
         <button
@@ -449,6 +501,54 @@ export function StudioView({
               </div>
             </div>
 
+            {/* Tag filter strip */}
+            {allTags.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 26, marginTop: -14 }}>
+                <button
+                  type="button"
+                  className="font-ui tactile"
+                  onClick={() => {
+                    soundEngine.play('clip');
+                    setActiveTag(null);
+                  }}
+                  style={{
+                    padding: '4px 11px',
+                    borderRadius: 999,
+                    fontSize: 10.5,
+                    background: activeTag === null ? '#d4b473' : 'rgba(255,255,255,0.06)',
+                    color: activeTag === null ? '#1a1612' : 'rgba(239,232,219,0.74)',
+                    border: `1px solid ${activeTag === null ? '#d4b473' : 'rgba(212,180,115,0.22)'}`,
+                  }}
+                >
+                  All
+                </button>
+                {allTags.map(({ tag, count }) => {
+                  const active = activeTag === tag;
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      className="font-ui tactile"
+                      onClick={() => {
+                        soundEngine.play('clip');
+                        setActiveTag(active ? null : tag);
+                      }}
+                      style={{
+                        padding: '4px 11px',
+                        borderRadius: 999,
+                        fontSize: 10.5,
+                        background: active ? '#b84a32' : 'rgba(255,255,255,0.06)',
+                        color: active ? '#fff6ee' : 'rgba(239,232,219,0.78)',
+                        border: `1px solid ${active ? '#e0765a' : 'rgba(212,180,115,0.2)'}`,
+                      }}
+                    >
+                      #{tag} <span style={{ opacity: 0.65 }}>{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Stacked miniature paper card grid */}
             {activeLetters.length === 0 ? (
               <div
@@ -527,7 +627,13 @@ export function StudioView({
                           flexDirection: 'column',
                           background: isDark ? '#17151b' : '#f3ede1',
                           color: isDark ? '#ede4d3' : '#23201c',
-                          borderColor: isDark ? 'rgba(212,180,115,0.22)' : 'rgba(35,32,28,0.14)',
+                          borderColor:
+                            focusIdx === idx
+                              ? '#d4b473'
+                              : isDark
+                                ? 'rgba(212,180,115,0.22)'
+                                : 'rgba(35,32,28,0.14)',
+                          boxShadow: focusIdx === idx ? '0 0 0 2px rgba(212,180,115,0.75), 0 18px 34px rgba(0,0,0,0.42)' : undefined,
                         }}
                       >
                         {settings.fastener !== 'none' && settings.fastener !== 'holes' && (
@@ -578,6 +684,26 @@ export function StudioView({
                         >
                           {excerpt || 'Click to begin dictating or typing…'}
                         </div>
+
+                        {Boolean(note.tags?.length) && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 10 }}>
+                            {note.tags!.slice(0, 3).map((tag) => (
+                              <span
+                                key={tag}
+                                className="font-ui"
+                                style={{
+                                  fontSize: 9.5,
+                                  padding: '1.5px 6px',
+                                  borderRadius: 999,
+                                  background: isDark ? 'rgba(212,180,115,0.14)' : 'rgba(184,74,50,0.09)',
+                                  color: isDark ? '#ecd49c' : '#9c3a24',
+                                }}
+                              >
+                                #{tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
 
                         <div
                           className="font-ui"

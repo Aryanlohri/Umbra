@@ -4,9 +4,11 @@ import React, { useEffect } from 'react';
 import { IconClose } from './Icons';
 
 const SHORTCUTS: [string, string][] = [
+  ['Ctrl/Cmd + K', 'Open brass command palette'],
   ['Hold Space', 'Push-to-talk dictation (outside inputs)'],
   ['Type directly', 'Strike keys straight onto the paper'],
   ['/', 'Open keyboard-navigable block menu'],
+  ['↑ ↓ ← → / Enter', 'Navigate and open sheets on the Tray'],
   ['Ctrl/Cmd + Shift + D', 'Drop obsidian ink / clear eclipse'],
   ['Ctrl/Cmd + Shift + R', 'Flip Black ↔ Terracotta Red ribbon'],
   ['Ctrl/Cmd + N', 'Roll in a fresh blank sheet'],

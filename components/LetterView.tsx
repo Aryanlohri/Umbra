@@ -22,6 +22,7 @@ import {
   letterPlainText,
   letterToMarkdown,
   letterWordCount,
+  normalizeTag,
   uid,
 } from '@/lib/types';
 import { soundEngine } from '@/lib/audio';
@@ -78,6 +79,7 @@ export function LetterView({
   onUpdateSettings,
   onToggleDarkMode,
   onBack,
+  disableHotkeys = false,
 }: {
   letter: UmbraLetter;
   folioNo: number;
@@ -92,12 +94,15 @@ export function LetterView({
   onUpdateSettings: (patch: Partial<UmbraSettings>) => void;
   onToggleDarkMode: (x: number, y: number, forcedTarget?: boolean) => void;
   onBack: () => void;
+  disableHotkeys?: boolean;
 }) {
   const [openMenu, setOpenMenu] = useState<PopoverMenu>(null);
   const [showSlash, setShowSlash] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showMarginPanel, setShowMarginPanel] = useState(false);
   const [showTextDock, setShowTextDock] = useState(false);
+  const [addingTag, setAddingTag] = useState(false);
+  const [tagDraft, setTagDraft] = useState('');
   const [draftInput, setDraftInput] = useState('');
   const [newMarginNote, setNewMarginNote] = useState('');
   const [flash, setFlash] = useState<{ id: number; msg: string } | null>(null);
@@ -601,6 +606,7 @@ export function LetterView({
       target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, button, [contenteditable="true"]'));
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (disableHotkeys) return;
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'r') {
         e.preventDefault();
         toggleRibbon();
@@ -686,6 +692,7 @@ export function LetterView({
     };
   }, [
     activeReveal,
+    disableHotkeys,
     handleDirectBackspace,
     onBack,
     onRedo,
@@ -1169,8 +1176,99 @@ export function LetterView({
                 }}
               >
                 <div style={{ maxWidth: isFullPaper ? 760 : undefined, margin: isFullPaper ? '0 auto' : undefined }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-                    <FolioStamp date={letter.createdAt} folioNo={folioNo} dark={isDark} />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 24 }}>
+                    <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                      <FolioStamp date={letter.createdAt} folioNo={folioNo} dark={isDark} />
+                      {(letter.tags ?? []).map((tag) => (
+                        <span
+                          key={tag}
+                          className="font-ui no-print"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            fontSize: 9.5,
+                            padding: '1.5px 7px',
+                            borderRadius: 999,
+                            background: isDark ? 'rgba(212,180,115,0.14)' : 'rgba(184,74,50,0.09)',
+                            color: isDark ? '#ecd49c' : '#9c3a24',
+                          }}
+                        >
+                          #{tag}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onUpdateLetter((prev) => ({
+                                ...prev,
+                                tags: (prev.tags ?? []).filter((t) => t !== tag),
+                              }));
+                              soundEngine.play('clip');
+                            }}
+                            aria-label={`Remove tag ${tag}`}
+                            style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', opacity: 0.7, fontSize: 10.5, lineHeight: 1 }}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                      {addingTag ? (
+                        <input
+                          autoFocus
+                          value={tagDraft}
+                          onChange={(e) => setTagDraft(e.target.value)}
+                          onBlur={() => {
+                            const cleaned = normalizeTag(tagDraft);
+                            if (cleaned && !(letter.tags ?? []).includes(cleaned)) {
+                              onUpdateLetter((prev) => ({ ...prev, tags: [...(prev.tags ?? []), cleaned] }));
+                              soundEngine.play('clip');
+                            }
+                            setTagDraft('');
+                            setAddingTag(false);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              e.currentTarget.blur();
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setTagDraft('');
+                              setAddingTag(false);
+                            }
+                          }}
+                          placeholder="tag…"
+                          className="font-ui no-print"
+                          style={{
+                            width: 78,
+                            background: 'transparent',
+                            border: 'none',
+                            borderBottom: `1px dashed ${inkHex}66`,
+                            outline: 'none',
+                            fontSize: 10,
+                            color: inkHex,
+                            padding: '1px 2px',
+                          }}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setAddingTag(true)}
+                          className="font-ui no-print tactile"
+                          title="Add tag to organize this sheet on your Tray"
+                          style={{
+                            background: 'none',
+                            border: `1px dashed ${inkHex}36`,
+                            borderRadius: 999,
+                            padding: '1px 7px',
+                            fontSize: 9.5,
+                            color: inkHex,
+                            opacity: 0.56,
+                          }}
+                        >
+                          + tag
+                        </button>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={toggleRibbon}

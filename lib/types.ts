@@ -94,6 +94,7 @@ export interface UmbraLetter {
   updatedAt: string;
   deletedAt: string | null;
   pinned?: boolean;
+  tags?: string[];
   format: PaperFormat;
   style: LetterStyle;
   flower: Flower;
@@ -488,6 +489,43 @@ export function formatReadTime(words: number): string {
   if (words <= 0) return '0 min read';
   const mins = Math.max(1, Math.ceil(words / 220));
   return `${mins} min read`;
+}
+
+export function normalizeTag(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^#+/, '')
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .slice(0, 24);
+}
+
+export function collectAllTags(letters: UmbraLetter[]): { tag: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const l of letters) {
+    if (l.deletedAt || !l.tags?.length) continue;
+    for (const raw of l.tags) {
+      const t = normalizeTag(raw);
+      if (!t) continue;
+      counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .map(([tag, count]) => ({ tag, count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+export function filterLetters(letters: UmbraLetter[], query: string, activeTag: string | null): UmbraLetter[] {
+  const q = query.trim().toLowerCase();
+  const tagFilter = activeTag ? normalizeTag(activeTag) : null;
+  return letters.filter((l) => {
+    if (l.deletedAt) return false;
+    if (tagFilter && !(l.tags ?? []).some((t) => normalizeTag(t) === tagFilter)) return false;
+    if (!q) return true;
+    const tagText = (l.tags ?? []).join(' ');
+    return `${letterTitle(l)} ${letterPlainText(l)} ${tagText}`.toLowerCase().includes(q);
+  });
 }
 
 export function letterToMarkdown(letter: UmbraLetter): string {

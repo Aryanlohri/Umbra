@@ -15,13 +15,16 @@ import { parseComposedBlocks } from '../lib/composer';
 import { parseImportedLetters } from '../lib/export';
 import { decodeShareLetter, encodeShareLetter } from '../lib/share';
 import {
+  collectAllTags,
   createLetter,
+  filterLetters,
   formatReadTime,
   letterCharCount,
   letterPlainText,
   letterTitle,
   letterToMarkdown,
   letterWordCount,
+  normalizeTag,
   uid,
 } from '../lib/types';
 
@@ -167,6 +170,18 @@ describe('types & export import helpers', () => {
     assert.equal(formatReadTime(0), '0 min read');
     assert.equal(formatReadTime(220), '1 min read');
     assert.equal(formatReadTime(450), '3 min read');
+
+    // Tags normalization, counting, and combined query+tag filtering
+    assert.equal(normalizeTag('#Work Notes!!'), 'work-notes');
+    const l2 = createLetter();
+    l2.tags = ['work', 'drafts'];
+    l2.blocks = [{ id: uid(), kind: 'text', text: 'Quarterly update' }];
+    letter.tags = ['Work'];
+    const tags = collectAllTags([letter, l2]);
+    assert.equal(tags[0].tag, 'work');
+    assert.equal(tags[0].count, 2);
+    assert.equal(filterLetters([letter, l2], 'quarterly', 'work').length, 1);
+    assert.equal(filterLetters([letter, l2], '', 'drafts').length, 1);
     const md = letterToMarkdown(letter);
     assert.ok(md.includes('# Autumn Memo'));
     assert.ok(md.includes('```mermaid'));
