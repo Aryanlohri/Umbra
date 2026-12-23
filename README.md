@@ -91,8 +91,8 @@ Umbra exports as a pure static site (`output: 'export'` → `out/`):
 - **Vercel:** Import the repo directly — `vercel.json` is preconfigured (`outputDirectory: "out"`).
 - **Cloudflare Pages:** Build command `npm run build`, output directory `out`.
 
-### Windows Desktop App (Tauri v2 scaffold)
-A lightweight native Windows shell lives under [`src-tauri/`](src-tauri/README.md) with a system tray menu, global hotkey (`Ctrl+Shift+Space`), clipboard plugin, and zero-dependency runtime bridge (`lib/desktop.ts`). See [src-tauri/README.md](src-tauri/README.md) to generate Windows icons and build the `.msi` / `.exe` installer.
+### Windows Desktop App (Tauri v2)
+Umbra compiles to a lightweight native Windows desktop app (`2.70 MiB` NSIS setup `.exe` / `3.72 MiB` `.msi`) with a system tray menu, global hotkey (`Ctrl+Shift+Space`), clipboard plugin, and zero-dependency runtime bridge (`lib/desktop.ts`). Run `npm run desktop:dev` or `npm run desktop:build` — see [src-tauri/README.md](src-tauri/README.md).
 
 ### Optional: Enable Groq Whisper & AI Composition
 1. Open **Desk → Speech & AI**.
@@ -182,7 +182,7 @@ tests/
 ## Roadmap
 
 1. **Web product (complete):** Static export (`out/`), full-canvas ink-spread dark mode, tactile micro-interactions, `Ctrl+K` command palette, sheet tags, Tray keyboard navigation, mobile/tablet responsiveness, offline PWA, zero-backend `#s=…` share links, unit tests, Playwright E2E suite, and GitHub Actions CI.
-2. **Windows desktop packaging (scaffold ready):** Tauri v2 wrapper in `src-tauri/` with tray menu, global `Ctrl+Shift+Space` hotkey, and `lib/desktop.ts` bridge — next step is generating `icons/icon.ico`, running `npx tauri build`, and optionally adding Windows Credential Manager (`keyring`) + Win32 auto-paste.
+2. **Windows desktop app (built!):** Compiled with Tauri v2 (`2.70 MiB` NSIS `.exe` & `3.72 MiB` `.msi`) with system tray icon, global `Ctrl+Shift+Space` hotkey, and `lib/desktop.ts` bridge — optional next upgrades are OS Credential Manager (`keyring`), Win32 auto-paste, and a GitHub Release installer workflow.
 3. **Public deploy & media:** Deploy `out/` to Vercel / Cloudflare Pages and embed a short ink-spread + typing demo GIF here.
 
 ## Credits & Inspiration

@@ -15,17 +15,24 @@ Scaffold for packaging Umbra's static Next.js build (`../out`) as a lightweight 
 ## Build locally
 
 ```bash
-# 1. Install Tauri CLI (once, globally or as devDependency)
-npm install -D @tauri-apps/cli@^2
+# Install JS deps (includes @tauri-apps/cli)
+npm install
 
-# 2. Generate Windows .ico/.png assets from public/icon.svg
-npx tauri icon public/icon.svg
+# Run in desktop dev mode
+npm run desktop:dev
 
-# 3. Run in desktop dev mode
-npx tauri dev
-
-# 4. Build native Windows .msi / .exe installer
-npx tauri build
+# Build native Windows .exe / .msi / NSIS setup installers
+npm run desktop:build
 ```
 
-Note: This scaffold has not been compiled with `cargo build` inside this web-first pass yet because `icons/icon.ico` is generated from `public/icon.svg` via `npx tauri icon public/icon.svg`. Next enhancements once built: OS Credential Manager (`keyring`) for API keys and Win32 auto-paste into the active cursor.
+Verified outputs (`tauri build` on Windows x64, Rust `1.94.1`):
+- `src-tauri/target/release/umbra-desktop.exe` (release binary)
+- `src-tauri/target/release/bundle/nsis/Umbra_0.1.0_x64-setup.exe` (`2.70 MiB`)
+- `src-tauri/target/release/bundle/msi/Umbra_0.1.0_x64_en-US.msi` (`3.72 MiB`)
+
+Icons under `src-tauri/icons/` were generated from `public/icon.svg` via `npx tauri icon public/icon.svg`.
+
+### Planned native enhancements
+- OS Credential Manager (`keyring`) for API keys instead of `localStorage`
+- Win32 auto-paste into the active cursor
+- Always-on-top native 3×5 quick-card window
