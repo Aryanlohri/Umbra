@@ -1,4 +1,4 @@
-const CACHE_NAME = 'umbra-shell-v1';
+const CACHE_NAME = 'umbra-shell-v2';
 const SHELL_ASSETS = ['/', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -24,8 +24,25 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Never intercept cross-origin API calls (Groq, Deepgram, Ollama, HuggingFace).
+  // Never intercept cross-origin API calls (Groq, Deepgram, Ollama, HuggingFace, CDNs).
   if (url.origin !== self.location.origin) return;
+
+  const isHtmlNav = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
+  if (isHtmlNav) {
+    // Network-first for HTML so new deploys never serve stale chunk hashes.
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            void caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((cached) => cached || caches.match('/'))),
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(req).then((cached) => {

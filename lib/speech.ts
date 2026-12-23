@@ -104,6 +104,51 @@ async function decodeBlobTo16kPCM(blob: Blob): Promise<Float32Array> {
   }
 }
 
+const TRANSFORMERS_CDNS = [
+  'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0/dist/',
+  'https://unpkg.com/@huggingface/transformers@3.4.0/dist/',
+] as const;
+
+type TransformersModule = {
+  env?: {
+    backends?: {
+      onnx?: {
+        wasm?: {
+          wasmPaths?: string;
+        };
+      };
+    };
+  };
+  pipeline: (
+    task: string,
+    model: string,
+    opts?: { device?: string; progress_callback?: (info: { status?: string; progress?: number }) => void },
+  ) => Promise<LocalPipeline>;
+};
+
+async function loadTransformersModule(onStatus?: (msg: string) => void): Promise<TransformersModule> {
+  let lastErr: unknown;
+  for (let i = 0; i < TRANSFORMERS_CDNS.length; i++) {
+    const base = TRANSFORMERS_CDNS[i];
+    const modUrl = `${base}transformers.min.js`;
+    try {
+      if (i > 0) onStatus?.('Primary CDN unavailable, trying fallback CDN…');
+      // Runtime browser ESM import keeps bundle size zero when unused.
+      const tf = (await import(/* webpackIgnore: true */ modUrl)) as TransformersModule;
+      if (tf.env?.backends?.onnx?.wasm) {
+        tf.env.backends.onnx.wasm.wasmPaths = base;
+      }
+      return tf;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  const detail = lastErr instanceof Error ? lastErr.message : String(lastErr ?? '');
+  throw new Error(
+    `Could not load local Whisper runtime (${detail || 'CDN blocked or unreachable'}). Check your internet/ad-blocker, or switch provider to Browser or Groq Whisper in Desk → Speech & AI.`,
+  );
+}
+
 async function transcribeWithLocalWhisper(
   blob: Blob,
   settings: SpeechSettings,
@@ -111,15 +156,7 @@ async function transcribeWithLocalWhisper(
 ): Promise<string> {
   if (!localWhisperPipeline) {
     onStatus?.('Loading local Whisper model (first run downloads ~40 MB)…');
-    const modUrl = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0';
-    // Runtime browser ESM import keeps bundle size zero when unused.
-    const tf = (await import(/* webpackIgnore: true */ modUrl)) as {
-      pipeline: (
-        task: string,
-        model: string,
-        opts?: { device?: string; progress_callback?: (info: { status?: string; progress?: number }) => void },
-      ) => Promise<LocalPipeline>;
-    };
+    const tf = await loadTransformersModule(onStatus);
     const modelName = settings.transcriptionModel?.includes('/') ? settings.transcriptionModel : 'onnx-community/whisper-tiny.en';
     const hasWebGPU = typeof navigator !== 'undefined' && 'gpu' in navigator;
     try {
@@ -131,8 +168,19 @@ async function transcribeWithLocalWhisper(
           }
         },
       });
-    } catch {
-      localWhisperPipeline = await tf.pipeline('automatic-speech-recognition', modelName, { device: 'wasm' });
+    } catch (webgpuOrInitErr) {
+      try {
+        localWhisperPipeline = await tf.pipeline('automatic-speech-recognition', modelName, { device: 'wasm' });
+      } catch (wasmErr) {
+        localWhisperPipeline = null;
+        const raw = wasmErr instanceof Error ? wasmErr.message : webgpuOrInitErr instanceof Error ? webgpuOrInitErr.message : '';
+        if (/dynamically imported module|failed to fetch|network/i.test(raw)) {
+          throw new Error(
+            `Could not download local Whisper runtime (${raw}). Check your internet/ad-blocker, or switch provider to Browser or Groq Whisper in Desk → Speech & AI.`,
+          );
+        }
+        throw wasmErr;
+      }
     }
   }
   onStatus?.('Transcribing on-device…');
