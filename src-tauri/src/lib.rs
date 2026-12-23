@@ -49,10 +49,13 @@ pub fn run() {
             let quit = MenuItem::with_id(app, "quit", "Quit Umbra", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &new_sheet, &toggle_ink, &quit])?;
 
-            TrayIconBuilder::new()
+            let mut tray = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("Umbra — Drafting Desk")
-                .on_menu_event(|app, event| match event.id.as_ref() {
+                .tooltip("Umbra — Drafting Desk");
+            if let Some(icon) = app.default_window_icon().cloned() {
+                tray = tray.icon(icon);
+            }
+            tray.on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
                         if let Some(win) = app.get_webview_window("main") {
                             let _ = win.show();
