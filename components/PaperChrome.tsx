@@ -17,11 +17,13 @@ export function DeskBackdrop({
   mat,
   darkMode,
   windowShadow,
+  settling = false,
   children,
 }: {
   mat: DeskMat;
   darkMode: boolean;
   windowShadow: boolean;
+  settling?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -47,7 +49,11 @@ export function DeskBackdrop({
   }, []);
 
   return (
-    <div ref={ref} onPointerMove={handlePointerMove} className={`desk-surface desk-${mat}`}>
+    <div
+      ref={ref}
+      onPointerMove={handlePointerMove}
+      className={`desk-surface desk-${mat} ${settling ? 'ink-settle' : ''}`}
+    >
       {windowShadow && <div className={`window-shadow ${darkMode ? 'night' : ''}`} aria-hidden="true" />}
       {children}
     </div>
@@ -305,6 +311,8 @@ export function VerticalMarginRuler({
         }}
       >
         <div
+          key={pageNum}
+          className="folio-pulse"
           style={{
             width: 7,
             height: 7,

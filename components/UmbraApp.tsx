@@ -30,18 +30,42 @@ type Screen = 'splash' | 'home' | 'desk' | 'letter';
 
 function SplashView({ settings, onDone }: { settings: UmbraSettings; onDone: () => void }) {
   const [lit, setLit] = useState(false);
+  const [exiting, setExiting] = useState(false);
+  const doneRef = useRef(false);
+
+  const triggerExit = useCallback(() => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    setExiting(true);
+    setTimeout(onDone, 440);
+  }, [onDone]);
 
   useEffect(() => {
-    const t1 = setTimeout(() => setLit(true), 80);
-    const t2 = setTimeout(onDone, 1450);
+    const t1 = setTimeout(() => setLit(true), 60);
+    const t2 = setTimeout(triggerExit, 1480);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [onDone]);
+  }, [triggerExit]);
 
   return (
-    <div onClick={onDone} role="button" tabIndex={0} onKeyDown={onDone} style={{ width: '100%', height: '100dvh', cursor: 'pointer' }}>
+    <div
+      onClick={triggerExit}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') triggerExit();
+      }}
+      className={exiting ? 'splash-exit' : undefined}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 60,
+        cursor: 'pointer',
+        background: '#191411',
+      }}
+    >
       <DeskBackdrop mat={settings.deskMat} darkMode={true} windowShadow={true}>
         <div
           style={{
@@ -55,18 +79,37 @@ function SplashView({ settings, onDone }: { settings: UmbraSettings; onDone: () 
             justifyContent: 'center',
             gap: 14,
             opacity: lit ? 1 : 0,
-            transform: lit ? 'translateY(0)' : 'translateY(8px)',
-            transition: 'opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)',
+            transform: lit ? 'translateY(0)' : 'translateY(10px)',
+            transition: 'opacity 0.65s cubic-bezier(0.19, 1, 0.22, 1), transform 0.72s cubic-bezier(0.19, 1, 0.22, 1)',
           }}
         >
-          <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
-            <circle cx="24" cy="24" r="18" fill="none" stroke="rgba(212,180,115,0.45)" strokeWidth="1" />
-            <path d="M24 8a16 16 0 1 0 0 32 12 12 0 1 1 0-32z" fill="#d4b473" />
+          <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+            <circle
+              cx="28"
+              cy="28"
+              r="21"
+              fill="none"
+              stroke="rgba(212,180,115,0.52)"
+              strokeWidth="1"
+              pathLength={1}
+              strokeDasharray="1"
+              className="splash-ring"
+            />
+            <path
+              className="splash-crescent"
+              d="M28 10a18 18 0 1 0 0 36 13.5 13.5 0 1 1 0-36z"
+              fill="#d4b473"
+            />
           </svg>
-          <div className="font-brand" style={{ fontSize: 44, fontStyle: 'italic', color: '#f2ece0', letterSpacing: '-0.02em' }}>
+          <div className="font-brand" style={{ fontSize: 48, fontStyle: 'italic', color: '#f3ede1', letterSpacing: '-0.025em', lineHeight: 1 }}>
             umbra
           </div>
-          <div className="font-ui" style={{ fontSize: 10, letterSpacing: '0.24em', textTransform: 'uppercase', color: '#d4b473', opacity: 0.72 }}>
+          <div
+            className="splash-rule"
+            aria-hidden="true"
+            style={{ width: 96, height: 1, background: 'linear-gradient(90deg, transparent, #d4b473, transparent)' }}
+          />
+          <div className="font-ui" style={{ fontSize: 9.5, letterSpacing: '0.26em', textTransform: 'uppercase', color: '#d4b473', opacity: 0.72 }}>
             Click anywhere to enter
           </div>
         </div>
@@ -84,6 +127,10 @@ export default function UmbraApp() {
   const [sharedLetter, setSharedLetter] = useState<UmbraLetter | null>(null);
   const [inkEvent, setInkEvent] = useState<InkSpreadEvent | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [inkSettling, setInkSettling] = useState(false);
+  const [undoDelete, setUndoDelete] = useState<{ id: string; title: string } | null>(null);
+  const undoDeleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inkSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inkSeqRef = useRef(0);
 
   const undoStackRef = useRef<LetterBlock[][]>([]);
@@ -94,6 +141,7 @@ export default function UmbraApp() {
   useEffect(() => {
     const loadedSettings = loadSettings();
     setSettings(loadedSettings);
+    if (loadedSettings.skipSplash) setScreen('home');
     soundEngine.configure(loadedSettings.soundEnabled, loadedSettings.soundVolume, loadedSettings.soundProfile);
 
     void loadLetters().then((loaded) => {
@@ -125,6 +173,8 @@ export default function UmbraApp() {
     return () => {
       window.removeEventListener('hashchange', inspectHash);
       for (const timer of saveTimersRef.current.values()) clearTimeout(timer);
+      if (undoDeleteTimerRef.current) clearTimeout(undoDeleteTimerRef.current);
+      if (inkSettleTimerRef.current) clearTimeout(inkSettleTimerRef.current);
       soundEngine.dispose();
     };
   }, []);
@@ -165,6 +215,9 @@ export default function UmbraApp() {
   const handleInkSwap = useCallback(
     (targetDark: boolean) => {
       handleUpdateSettings({ darkMode: targetDark });
+      setInkSettling(true);
+      if (inkSettleTimerRef.current) clearTimeout(inkSettleTimerRef.current);
+      inkSettleTimerRef.current = setTimeout(() => setInkSettling(false), 620);
     },
     [handleUpdateSettings],
   );
@@ -249,6 +302,10 @@ export default function UmbraApp() {
 
   const handleDeleteLetter = useCallback(
     (id: string) => {
+      const target = letters.find((l) => l.id === id);
+      const label = target?.blocks.find((b) => b.kind === 'title')?.text.trim()
+        || target?.blocks[0]?.text.trim().slice(0, 28)
+        || 'Blank sheet';
       setLetters((prev) =>
         prev.map((l) => {
           if (l.id !== id) return l;
@@ -257,12 +314,16 @@ export default function UmbraApp() {
           return updated;
         }),
       );
+      soundEngine.play('backspace');
+      setUndoDelete({ id, title: label });
+      if (undoDeleteTimerRef.current) clearTimeout(undoDeleteTimerRef.current);
+      undoDeleteTimerRef.current = setTimeout(() => setUndoDelete(null), 5000);
       if (selectedId === id) {
         setScreen('home');
         setSelectedId(null);
       }
     },
-    [selectedId],
+    [letters, selectedId],
   );
 
   const handleRestoreLetter = useCallback((id: string) => {
@@ -274,6 +335,8 @@ export default function UmbraApp() {
         return updated;
       }),
     );
+    soundEngine.play('clip');
+    setUndoDelete((cur) => (cur?.id === id ? null : cur));
   }, []);
 
   const handleDeleteForever = useCallback((id: string) => {
@@ -415,46 +478,50 @@ export default function UmbraApp() {
         />
       ) : (
         <>
-          {screen === 'splash' && <SplashView settings={settings} onDone={finishSplash} />}
-
-          {(screen === 'home' || screen === 'desk') && (
-            <StudioView
-              tab={screen}
-              setTab={(t) => setScreen(t)}
-              letters={letters}
-              settings={settings}
-              onUpdateSettings={handleUpdateSettings}
-              onToggleDarkMode={(x, y) => handleTriggerInkDarkMode(x, y)}
-              onOpenLetter={handleOpenLetter}
-              onNewLetter={handleNewLetter}
-              onDeleteLetter={handleDeleteLetter}
-              onRestoreLetter={handleRestoreLetter}
-              onDeleteForever={handleDeleteForever}
-              onTogglePin={handleTogglePin}
-              onImportLetters={handleImportLetters}
-            />
+          {(screen === 'splash' || screen === 'home' || screen === 'desk') && (
+            <div key={screen === 'desk' ? 'desk' : 'home'} className={`view-enter ${inkSettling ? 'ink-settle' : ''}`} style={{ width: '100%', height: '100dvh' }}>
+              <StudioView
+                tab={screen === 'desk' ? 'desk' : 'home'}
+                setTab={(t) => setScreen(t)}
+                letters={letters}
+                settings={settings}
+                onUpdateSettings={handleUpdateSettings}
+                onToggleDarkMode={(x, y) => handleTriggerInkDarkMode(x, y)}
+                onOpenLetter={handleOpenLetter}
+                onNewLetter={handleNewLetter}
+                onDeleteLetter={handleDeleteLetter}
+                onRestoreLetter={handleRestoreLetter}
+                onDeleteForever={handleDeleteForever}
+                onTogglePin={handleTogglePin}
+                onImportLetters={handleImportLetters}
+              />
+            </div>
           )}
 
           {screen === 'letter' && activeLetter && (
-            <LetterView
-              letter={activeLetter}
-              folioNo={activeFolioNo}
-              settings={settings}
-              canUndo={canUndo}
-              canRedo={canRedo}
-              onUndo={handleUndo}
-              onRedo={handleRedo}
-              onNewSheet={handleNewLetter}
-              onOpenShortcuts={() => setShowShortcuts(true)}
-              onUpdateLetter={handleUpdateLetter}
-              onUpdateSettings={handleUpdateSettings}
-              onToggleDarkMode={handleTriggerInkDarkMode}
-              onBack={() => {
-                soundEngine.play('page');
-                setScreen('home');
-              }}
-            />
+            <div key={`letter-${activeLetter.id}`} className={`view-enter ${inkSettling ? 'ink-settle' : ''}`} style={{ width: '100%', height: '100dvh' }}>
+              <LetterView
+                letter={activeLetter}
+                folioNo={activeFolioNo}
+                settings={settings}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                onNewSheet={handleNewLetter}
+                onOpenShortcuts={() => setShowShortcuts(true)}
+                onUpdateLetter={handleUpdateLetter}
+                onUpdateSettings={handleUpdateSettings}
+                onToggleDarkMode={handleTriggerInkDarkMode}
+                onBack={() => {
+                  soundEngine.play('page');
+                  setScreen('home');
+                }}
+              />
+            </div>
           )}
+
+          {screen === 'splash' && <SplashView settings={settings} onDone={finishSplash} />}
 
           {settings.showWidget && screen !== 'splash' && screen !== 'letter' && (
             <MiniWidget
@@ -466,6 +533,56 @@ export default function UmbraApp() {
             />
           )}
         </>
+      )}
+
+      {undoDelete && screen !== 'letter' && (
+        <div
+          key={undoDelete.id}
+          className="no-print menu-pop font-ui"
+          role="status"
+          aria-live="polite"
+          style={{
+            position: 'fixed',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            bottom: 44,
+            zIndex: 40,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 12,
+            padding: '8px 16px 9px',
+            borderRadius: 999,
+            background: 'rgba(26,22,20,0.95)',
+            border: '1px solid rgba(212,180,115,0.34)',
+            boxShadow: '0 14px 30px rgba(0,0,0,0.52)',
+            color: '#f5eee0',
+            fontSize: 11.5,
+            overflow: 'hidden',
+          }}
+        >
+          <span>Moved &ldquo;{undoDelete.title}&rdquo; to Recently Deleted</span>
+          <button
+            type="button"
+            className="tactile"
+            onClick={() => handleRestoreLetter(undoDelete.id)}
+            style={{
+              background: '#d4b473',
+              color: '#1a1612',
+              border: 'none',
+              borderRadius: 999,
+              padding: '3px 10px',
+              fontSize: 11,
+              fontWeight: 600,
+            }}
+          >
+            Undo
+          </button>
+          <span
+            className="toast-progress"
+            style={{ animationDuration: '5s' }}
+            aria-hidden="true"
+          />
+        </div>
       )}
 
       {showShortcuts && <ShortcutSheet onClose={() => setShowShortcuts(false)} />}

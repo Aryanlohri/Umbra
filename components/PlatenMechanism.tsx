@@ -22,6 +22,7 @@ export function PlatenMechanism({
   darkMode,
   fullWidth = false,
   onToggleRibbon,
+  onFeedLine,
 }: {
   /** Normalized horizontal position [0..1] across the sheet width for the sighting guide. */
   cursorXPercent: number;
@@ -33,20 +34,37 @@ export function PlatenMechanism({
   darkMode: boolean;
   fullWidth?: boolean;
   onToggleRibbon: () => void;
+  onFeedLine?: () => void;
 }) {
   const [kick, setKick] = useState(false);
-  const [bellRipple, setBellRipple] = useState(false);
+  const [bellRipple, setBellRipple] = useState(0);
   const [spoolAngle, setSpoolAngle] = useState(0);
+  const [rollerShift, setRollerShift] = useState(0);
   const [sparkId, setSparkId] = useState(0);
   const [ribbonFlashId, setRibbonFlashId] = useState(0);
+  const [glintId, setGlintId] = useState(0);
+  const [returning, setReturning] = useState(false);
+  const prevXRef = React.useRef(cursorXPercent);
 
-  // Subtle mechanical key-kick, golden strike spark, and real incremental spool advance on every character struck.
+  // Detect carriage return flyback for slightly silkier horizontal travel.
+  useEffect(() => {
+    const delta = cursorXPercent - prevXRef.current;
+    prevXRef.current = cursorXPercent;
+    if (delta < -0.18) {
+      setReturning(true);
+      const t = setTimeout(() => setReturning(false), 260);
+      return () => clearTimeout(t);
+    }
+  }, [cursorXPercent]);
+
+  // Subtle mechanical key-kick, golden strike spark, roller advance, and spool turn on strike.
   useEffect(() => {
     if (strikeTick === 0) return;
     setKick(true);
     setSpoolAngle((a) => (a + 14) % 360);
+    setRollerShift((s) => (s + 2) % 24);
     setSparkId(strikeTick);
-    const t = setTimeout(() => setKick(false), 68);
+    const t = setTimeout(() => setKick(false), 72);
     return () => clearTimeout(t);
   }, [strikeTick]);
 
@@ -56,14 +74,16 @@ export function PlatenMechanism({
     if (prevRibbonRef.current !== ribbonMode) {
       prevRibbonRef.current = ribbonMode;
       setRibbonFlashId((id) => id + 1);
+      setGlintId((id) => id + 1);
     }
   }, [ribbonMode]);
 
-  // Golden brass chime ripple on right-margin bell.
+  // Double concentric golden brass chime ripple on right-margin bell.
   useEffect(() => {
     if (bellTick === 0) return;
-    setBellRipple(true);
-    const t = setTimeout(() => setBellRipple(false), 650);
+    setBellRipple(bellTick);
+    setGlintId((id) => id + 1);
+    const t = setTimeout(() => setBellRipple(0), 1020);
     return () => clearTimeout(t);
   }, [bellTick]);
 
@@ -122,23 +142,38 @@ export function PlatenMechanism({
             right: fullWidth ? 0 : 16,
             top: 0,
             height: 11,
+            overflow: 'hidden',
             backgroundImage:
-              'repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 6px), linear-gradient(180deg, #0b0a09 0%, #3a3531 45%, #171514 100%)',
+              'repeating-linear-gradient(90deg, rgba(255,255,255,0.036) 0px, rgba(255,255,255,0.036) 1px, transparent 1px, transparent 6px), linear-gradient(180deg, #0b0a09 0%, #3a3531 45%, #171514 100%)',
+            backgroundPosition: `${rollerShift}px 0px, 0px 0px`,
+            transition: 'background-position 0.14s ease-out',
             borderBottom: `1px solid ${brassDark}`,
           }}
-        />
+        >
+          {glintId > 0 && <span key={glintId} className="platen-glint" />}
+        </div>
 
-        {/* Left & right protruding fluted brass platen knobs */}
+        {/* Left & right protruding fluted brass platen knobs (click to feed line!) */}
         {([-1, 1] as const).map((side) => (
-          <div
+          <button
             key={side}
-            aria-hidden="true"
+            type="button"
+            className="platen-knob"
+            onClick={() => {
+              setRollerShift((s) => (s + 8) % 24);
+              setGlintId((id) => id + 1);
+              onFeedLine?.();
+            }}
+            title={onFeedLine ? 'Advance paper one line' : 'Brass platen knob'}
+            aria-label={side === -1 ? 'Left platen knob — advance paper line' : 'Right platen knob — advance paper line'}
             style={{
               position: 'absolute',
               [side === -1 ? 'left' : 'right']: fullWidth ? 0 : -20,
               top: fullWidth ? 5 : 4,
               width: fullWidth ? 12 : 22,
               height: 22,
+              padding: '2px 0',
+              border: 'none',
               borderRadius: fullWidth
                 ? side === -1
                   ? '0 3px 3px 0'
@@ -151,13 +186,13 @@ export function PlatenMechanism({
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-evenly',
-              padding: '2px 0',
+              zIndex: 6,
             }}
           >
             {[0, 1, 2, 3].map((ridge) => (
-              <div key={ridge} style={{ height: 1, background: 'rgba(20,14,8,0.45)' }} />
+              <div key={ridge} style={{ width: '100%', height: 1, background: 'rgba(20,14,8,0.45)' }} />
             ))}
-          </div>
+          </button>
         ))}
 
         {/* Exposed Left Twin Ink Spool */}
@@ -321,7 +356,12 @@ export function PlatenMechanism({
             pointerEvents: 'none',
           }}
         >
-          {bellRipple && <span className="bell-ripple" />}
+          {bellRipple > 0 && (
+            <React.Fragment key={bellRipple}>
+              <span className="bell-ripple" />
+              <span className="bell-ripple-outer" />
+            </React.Fragment>
+          )}
           <div
             style={{
               width: 6,
@@ -341,7 +381,9 @@ export function PlatenMechanism({
             left: `calc(50px + (100% - 100px) * ${clampedX})`,
             top: -15,
             transform: `translateX(-50%) translateY(${kick ? '-3.5px' : '0px'})`,
-            transition: 'left 0.12s cubic-bezier(0.22, 1, 0.36, 1), transform 0.055s ease-out',
+            transition: returning
+              ? 'left 0.24s cubic-bezier(0.19, 1, 0.22, 1), transform 0.06s cubic-bezier(0.34, 1.56, 0.64, 1)'
+              : 'left 0.12s cubic-bezier(0.22, 1, 0.36, 1), transform 0.06s cubic-bezier(0.34, 1.56, 0.64, 1)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -393,7 +435,12 @@ export function PlatenMechanism({
                 height: 4,
                 borderRadius: '50%',
                 background: listening ? '#ff7c57' : isRed ? '#b84a32' : '#23201c',
-                boxShadow: listening ? '0 0 6px #ff7c57' : 'none',
+                boxShadow: listening
+                  ? `0 0 ${6 + Math.round(audioLevel * 14)}px rgba(255, 124, 87, ${0.7 + audioLevel * 0.3})`
+                  : kick
+                    ? `0 0 8px ${isRed ? '#e0765a' : brassLight}`
+                    : 'none',
+                transition: 'box-shadow 0.08s ease-out, background-color 0.2s ease',
               }}
             />
           </div>
