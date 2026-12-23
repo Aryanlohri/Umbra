@@ -127,10 +127,8 @@ export default function UmbraApp() {
   const [sharedLetter, setSharedLetter] = useState<UmbraLetter | null>(null);
   const [inkEvent, setInkEvent] = useState<InkSpreadEvent | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const [inkSettling, setInkSettling] = useState(false);
   const [undoDelete, setUndoDelete] = useState<{ id: string; title: string } | null>(null);
   const undoDeleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inkSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inkSeqRef = useRef(0);
 
   const undoStackRef = useRef<LetterBlock[][]>([]);
@@ -174,7 +172,6 @@ export default function UmbraApp() {
       window.removeEventListener('hashchange', inspectHash);
       for (const timer of saveTimersRef.current.values()) clearTimeout(timer);
       if (undoDeleteTimerRef.current) clearTimeout(undoDeleteTimerRef.current);
-      if (inkSettleTimerRef.current) clearTimeout(inkSettleTimerRef.current);
       soundEngine.dispose();
     };
   }, []);
@@ -215,9 +212,6 @@ export default function UmbraApp() {
   const handleInkSwap = useCallback(
     (targetDark: boolean) => {
       handleUpdateSettings({ darkMode: targetDark });
-      setInkSettling(true);
-      if (inkSettleTimerRef.current) clearTimeout(inkSettleTimerRef.current);
-      inkSettleTimerRef.current = setTimeout(() => setInkSettling(false), 620);
     },
     [handleUpdateSettings],
   );
@@ -479,7 +473,7 @@ export default function UmbraApp() {
       ) : (
         <>
           {(screen === 'splash' || screen === 'home' || screen === 'desk') && (
-            <div key={screen === 'desk' ? 'desk' : 'home'} className={`view-enter ${inkSettling ? 'ink-settle' : ''}`} style={{ width: '100%', height: '100dvh' }}>
+            <div key={screen === 'desk' ? 'desk' : 'home'} className="view-enter" style={{ width: '100%', height: '100dvh' }}>
               <StudioView
                 tab={screen === 'desk' ? 'desk' : 'home'}
                 setTab={(t) => setScreen(t)}
@@ -499,7 +493,7 @@ export default function UmbraApp() {
           )}
 
           {screen === 'letter' && activeLetter && (
-            <div key={`letter-${activeLetter.id}`} className={`view-enter ${inkSettling ? 'ink-settle' : ''}`} style={{ width: '100%', height: '100dvh' }}>
+            <div key={`letter-${activeLetter.id}`} className="view-enter" style={{ width: '100%', height: '100dvh' }}>
               <LetterView
                 letter={activeLetter}
                 folioNo={activeFolioNo}

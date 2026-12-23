@@ -82,6 +82,19 @@ export function SlashMenu({
     setActiveIdx(0);
   }, [filter]);
 
+  // Capture-phase Escape prevents LetterView's window listener from exiting to Tray.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -93,11 +106,13 @@ export function SlashMenu({
       e.preventDefault();
       const chosen = items[activeIdx];
       if (chosen) {
+        soundEngine.play('clip');
         onSelect(chosen.create());
         onClose();
       }
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       onClose();
     }
   };

@@ -122,11 +122,16 @@ function AutoTextarea({
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
+    const sync = () => {
+      const el = ref.current;
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    sync();
+    window.addEventListener('resize', sync);
+    return () => window.removeEventListener('resize', sync);
+  }, [value, style?.fontSize]);
 
   return (
     <textarea
@@ -787,9 +792,9 @@ export function LetterBlockView({
         };
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {items.map((item, idx) => (
-              <div key={item.id} style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+              <div key={item.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                 <button
                   type="button"
                   onClick={() => updateItem(item.id, { checked: !item.checked })}
@@ -798,9 +803,10 @@ export function LetterBlockView({
                   style={{
                     background: 'none',
                     border: 'none',
-                    padding: 0,
+                    padding: '2px 0 0',
                     fontSize: fontSize * 0.9,
                     fontWeight: 700,
+                    lineHeight: 1.48,
                     color: item.checked ? (paper.dark ? '#7ca2f0' : '#1f338c') : `${inkHex}88`,
                     flexShrink: 0,
                   }}
@@ -809,12 +815,14 @@ export function LetterBlockView({
                     {item.checked ? '[x]' : '[ ]'}
                   </span>
                 </button>
-                <input
+                <AutoTextarea
+                  autoFocus={false}
                   value={item.text}
                   placeholder="Write an item…"
-                  onChange={(e) => updateItem(item.id, { text: e.target.value })}
+                  ariaLabel={`Checklist item ${idx + 1}`}
+                  onChange={(val) => updateItem(item.id, { text: val })}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
                       addAfter(idx);
                     } else if (e.key === 'Backspace' && item.text === '' && items.length > 1) {
@@ -825,10 +833,9 @@ export function LetterBlockView({
                   className="font-type"
                   style={{
                     flex: 1,
-                    background: 'transparent',
-                    border: 'none',
-                    outline: 'none',
+                    minWidth: 0,
                     fontSize,
+                    lineHeight: 1.48,
                     color: inkHex,
                     opacity: item.checked ? 0.55 : 0.92,
                     textDecoration: item.checked ? 'line-through' : 'none',

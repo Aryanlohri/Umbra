@@ -124,7 +124,12 @@ function OptionStrip<T extends string | number>({
                     height: 10,
                     borderRadius: '50%',
                     background: opt.swatch,
-                    border: '1px solid rgba(0,0,0,0.28)',
+                    border: active
+                      ? '1px solid rgba(0,0,0,0.35)'
+                      : dark
+                        ? '1px solid rgba(255,248,232,0.38)'
+                        : '1px solid rgba(0,0,0,0.28)',
+                    boxShadow: dark && !active ? '0 0 0 1px rgba(0,0,0,0.35)' : undefined,
                   }}
                 />
               )}
@@ -526,12 +531,21 @@ export function StudioView({
                         }}
                       >
                         {settings.fastener !== 'none' && settings.fastener !== 'holes' && (
-                          <div style={{ transform: 'scale(0.68)', transformOrigin: 'top left' }}>
+                          <div style={{ position: 'absolute', top: 0, left: 0, transform: 'scale(0.58)', transformOrigin: 'top left', pointerEvents: 'none' }}>
                             <FastenerMark fastener={settings.fastener} dark={isDark} />
                           </div>
                         )}
 
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, paddingTop: 6 }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            marginBottom: 14,
+                            paddingTop: settings.fastener === 'paperclip' || settings.fastener === 'binderClip' ? 12 : 6,
+                            paddingLeft: settings.fastener === 'paperclip' ? 30 : 0,
+                          }}
+                        >
                           <FolioStamp date={note.updatedAt} folioNo={activeLetters.length - idx} dark={isDark} />
                           {note.pinned && <IconPin size={12} filled className="opacity-75" />}
                         </div>
@@ -607,7 +621,7 @@ export function StudioView({
                             onTogglePin(note.id);
                           }}
                           title={note.pinned ? 'Unpin' : 'Pin'}
-                          style={{ background: 'none', border: 'none', padding: 4, color: isDark ? '#d4b473' : '#7b5f2c', opacity: note.pinned ? 1 : 0.6 }}
+                          style={{ background: 'none', border: 'none', padding: 4, color: isDark ? '#d4b473' : '#7b5f2c', opacity: note.pinned ? 1 : 0.72 }}
                         >
                           <IconPin size={12} filled={note.pinned} />
                         </button>
@@ -619,7 +633,7 @@ export function StudioView({
                             onDeleteLetter(note.id);
                           }}
                           title="Move to Recently Deleted"
-                          style={{ background: 'none', border: 'none', padding: 4, color: isDark ? '#ede4d3' : '#23201c', opacity: 0.55 }}
+                          style={{ background: 'none', border: 'none', padding: 4, color: isDark ? '#ede4d3' : '#23201c', opacity: 0.65 }}
                         >
                           <IconTrash size={12} />
                         </button>
@@ -916,24 +930,24 @@ export function StudioView({
                           value={settings.speech.baseUrl}
                           onChange={(e) => patchSpeech({ baseUrl: e.target.value })}
                           placeholder="https://api.groq.com/openai/v1"
-                          className="font-ui"
-                          style={{ padding: '8px 10px', borderRadius: 6, border: `1px solid ${divider}`, background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.6)', fontSize: 12.5 }}
+                          className={`font-ui desk-input ${isDark ? 'desk-input-dark' : 'desk-input-light'}`}
+                          style={{ padding: '8px 10px', borderRadius: 6, border: `1px solid ${divider}`, background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.6)', fontSize: 12.5, outline: 'none' }}
                         />
                         <input
                           type="password"
                           value={settings.speech.apiKey}
                           onChange={(e) => patchSpeech({ apiKey: e.target.value })}
                           placeholder="API key (stored locally in browser)"
-                          className="font-ui"
-                          style={{ padding: '8px 10px', borderRadius: 6, border: `1px solid ${divider}`, background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.6)', fontSize: 12.5 }}
+                          className={`font-ui desk-input ${isDark ? 'desk-input-dark' : 'desk-input-light'}`}
+                          style={{ padding: '8px 10px', borderRadius: 6, border: `1px solid ${divider}`, background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.6)', fontSize: 12.5, outline: 'none' }}
                         />
                         <textarea
                           rows={2}
                           value={settings.speech.vocabulary}
                           onChange={(e) => patchSpeech({ vocabulary: e.target.value })}
                           placeholder="Custom vocabulary: names, jargon, identifiers…"
-                          className="font-ui"
-                          style={{ padding: '8px 10px', borderRadius: 6, border: `1px solid ${divider}`, background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.6)', fontSize: 12, resize: 'vertical' }}
+                          className={`font-ui desk-input ${isDark ? 'desk-input-dark' : 'desk-input-light'}`}
+                          style={{ padding: '8px 10px', borderRadius: 6, border: `1px solid ${divider}`, background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.6)', fontSize: 12, resize: 'vertical', outline: 'none' }}
                         />
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <button
@@ -1050,25 +1064,22 @@ export function StudioView({
             </PaperSurface>
           </div>
         )}
-      </div>
 
-      {/* Subtle shortcut footer on the dark desk mat */}
-      <div
-        className="no-print font-ui"
-        style={{
-          position: 'fixed',
-          bottom: 14,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 8,
-          fontSize: 10,
-          letterSpacing: '0.12em',
-          color: 'rgba(239,232,219,0.34)',
-          pointerEvents: 'none',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        Ctrl+N fresh sheet · Ctrl+Shift+D drop ink · Ctrl+Shift+R flip ribbon
+        {/* Calm scroll-flow shortcut hint (never overlaps tall settings pages) */}
+        <div
+          className="no-print font-ui"
+          style={{
+            marginTop: 48,
+            paddingBottom: 18,
+            textAlign: 'center',
+            fontSize: 10,
+            letterSpacing: '0.12em',
+            color: 'rgba(239,232,219,0.42)',
+            userSelect: 'none',
+          }}
+        >
+          Ctrl+N fresh sheet · Ctrl+Shift+D drop ink · Ctrl+Shift+R flip ribbon
+        </div>
       </div>
     </DeskBackdrop>
   );

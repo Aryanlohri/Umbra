@@ -895,10 +895,10 @@ export function LetterView({
 
         <div style={{ width: 1, height: 15, background: topBarDivider }} />
 
-        <button type="button" className="tactile" onClick={onUndo} disabled={!canUndo} style={{ ...dockIconBtn, opacity: canUndo ? 0.85 : 0.25 }} title="Undo (Ctrl/Cmd + Z)">
+        <button type="button" className="tactile" onClick={onUndo} disabled={!canUndo} style={{ ...dockIconBtn, opacity: canUndo ? 0.88 : 0.36 }} title="Undo (Ctrl/Cmd + Z)">
           <IconUndo size={14} />
         </button>
-        <button type="button" className="tactile" onClick={onRedo} disabled={!canRedo} style={{ ...dockIconBtn, opacity: canRedo ? 0.85 : 0.25 }} title="Redo (Ctrl/Cmd + Shift + Z)">
+        <button type="button" className="tactile" onClick={onRedo} disabled={!canRedo} style={{ ...dockIconBtn, opacity: canRedo ? 0.88 : 0.36 }} title="Redo (Ctrl/Cmd + Shift + Z)">
           <IconRedo size={14} />
         </button>
 
@@ -970,7 +970,15 @@ export function LetterView({
           onClick={() => onUpdateSettings({ writingView: isFullPaper ? 'desk' : 'full' })}
           className="font-ui tactile"
           title={isFullPaper ? 'Zoom out to framed desk view' : 'Expand to full-bleed paper'}
-          style={{ background: 'none', border: `1px solid ${topBarDivider}`, borderRadius: 999, padding: '4px 10px', fontSize: 10.5, letterSpacing: '0.06em', color: topBarMuted }}
+          style={{
+            background: !isFullPaper ? 'rgba(212,180,115,0.16)' : 'none',
+            border: `1px solid ${!isFullPaper ? 'rgba(212,180,115,0.42)' : topBarDivider}`,
+            borderRadius: 999,
+            padding: '4px 10px',
+            fontSize: 10.5,
+            letterSpacing: '0.06em',
+            color: !isFullPaper ? '#f2dfa8' : topBarMuted,
+          }}
         >
           {isFullPaper ? 'Desk view' : 'Full paper'}
         </button>
@@ -1355,7 +1363,7 @@ export function LetterView({
             position: 'fixed',
             left: '50%',
             transform: 'translateX(-50%)',
-            bottom: 146,
+            bottom: showTextDock ? 168 : 126,
             zIndex: 32,
             display: 'inline-flex',
             alignItems: 'center',
@@ -1424,8 +1432,8 @@ export function LetterView({
 
       {voiceEditTarget && !voiceEditDiff && (
         <div
-          className="no-print fade-in-up"
-          style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: showTextDock ? 148 : 92, zIndex: 28, display: 'inline-flex', alignItems: 'center', gap: 10, padding: '6px 14px', borderRadius: 999, background: '#b84a32', color: '#fff6ee', fontSize: 11.5, boxShadow: '0 8px 20px rgba(0,0,0,0.4)' }}
+          className="no-print menu-pop"
+          style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: showTextDock ? 168 : 126, zIndex: 28, display: 'inline-flex', alignItems: 'center', gap: 10, padding: '6px 14px', borderRadius: 999, background: '#b84a32', color: '#fff6ee', fontSize: 11.5, boxShadow: '0 8px 20px rgba(0,0,0,0.4)' }}
         >
           <IconSparkle size={13} />
           <span className="font-ui">Speak or type how to rewrite this block…</span>
@@ -1436,7 +1444,7 @@ export function LetterView({
       {/* Keyboard-navigable Slash Menu */}
       {showSlash && (
         <SlashMenu
-          bottomPx={showTextDock ? 148 : 92}
+          bottomPx={showTextDock ? 168 : 126}
           onSelect={(block) => appendBlocks([block], false)}
           onClose={() => setShowSlash(false)}
         />
@@ -1464,21 +1472,21 @@ export function LetterView({
       {(flash || speech.error) && (
         <div
           key={speech.error ? `err-${speech.error}` : `fl-${flash?.id}`}
-          className="no-print fade-in-up font-ui"
+          className="no-print menu-pop font-ui"
           role="status"
           aria-live="polite"
           style={{
             position: 'fixed',
             left: '50%',
             transform: 'translateX(-50%)',
-            bottom: showTextDock ? 146 : 90,
+            bottom: showTextDock ? 168 : 126,
             zIndex: 29,
-            padding: '6px 15px 7px',
+            padding: '7px 16px 8px',
             borderRadius: 999,
             background: speech.error ? 'rgba(184,74,50,0.96)' : 'rgba(26,22,20,0.94)',
             color: '#f5eee0',
-            border: '1px solid rgba(212,180,115,0.28)',
-            boxShadow: '0 8px 22px rgba(0,0,0,0.38)',
+            border: '1px solid rgba(212,180,115,0.34)',
+            boxShadow: '0 10px 26px rgba(0,0,0,0.42)',
             fontSize: 11.5,
             display: 'inline-flex',
             alignItems: 'center',
@@ -1495,7 +1503,7 @@ export function LetterView({
       {showTextDock && (
         <div
           className="no-print menu-pop"
-          style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 88, zIndex: 26, width: 'min(580px, 92vw)', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 10, background: 'rgba(24,20,18,0.95)', border: '1px solid rgba(212,180,115,0.32)', boxShadow: '0 10px 28px rgba(0,0,0,0.45)', color: '#efe8db' }}
+          style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 118, zIndex: 26, width: 'min(580px, 92vw)', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 10, background: 'rgba(24,20,18,0.95)', border: '1px solid rgba(212,180,115,0.32)', boxShadow: '0 10px 28px rgba(0,0,0,0.45)', color: '#efe8db' }}
         >
           <textarea
             rows={1}
