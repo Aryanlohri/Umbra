@@ -61,4 +61,18 @@ test.describe('Umbra web product E2E', () => {
     const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(overflowX).toBe(false);
   });
+
+  test('renders /download landing page cleanly with zero errors or overflow', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('/download/');
+    await expect(page.getByRole('heading', { name: /Umbra for Windows/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Download \.exe/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Open web desk/i })).toBeVisible();
+
+    const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflowX).toBe(false);
+    expect(errors).toEqual([]);
+  });
 });

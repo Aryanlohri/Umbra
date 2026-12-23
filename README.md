@@ -92,7 +92,10 @@ Umbra exports as a pure static site (`output: 'export'` → `out/`):
 - **Cloudflare Pages:** Build command `npm run build`, output directory `out`.
 
 ### Windows Desktop App (Tauri v2)
-Umbra compiles to a lightweight native Windows desktop app (`2.70 MiB` NSIS setup `.exe` / `3.72 MiB` `.msi`) with a system tray menu, global hotkey (`Ctrl+Shift+Space`), clipboard plugin, and zero-dependency runtime bridge (`lib/desktop.ts`). Run `npm run desktop:dev` or `npm run desktop:build` — see [src-tauri/README.md](src-tauri/README.md).
+Umbra compiles to a lightweight native Windows desktop app (`2.70 MiB` NSIS setup `.exe` / `3.72 MiB` `.msi`) with a system tray menu, global hotkey (`Ctrl+Shift+Space`), clipboard plugin, and zero-dependency runtime bridge (`lib/desktop.ts`).
+- **End-user download page:** `/download/` (linked quietly from the web Tray header & Desk → About, automatically hidden inside the installed desktop app) pulls the latest installers from [GitHub Releases](https://github.com/Aryanlohri/Umbra/releases/latest).
+- **Automated release workflow:** Pushing a version tag (`git tag v0.1.0 && git push origin v0.1.0`) triggers `.github/workflows/release-windows.yml` to build and publish both `.exe` and `.msi` installers automatically.
+- **Build locally:** Run `npm run desktop:dev` or `npm run desktop:build` — see [src-tauri/README.md](src-tauri/README.md).
 
 ### Optional: Enable Groq Whisper & AI Composition
 1. Open **Desk → Speech & AI**.
