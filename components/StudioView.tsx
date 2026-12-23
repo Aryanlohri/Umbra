@@ -312,7 +312,7 @@ export function StudioView({
           alignItems: 'center',
           gap: 16,
           padding: '0 26px',
-          background: 'linear-gradient(180deg, rgba(16,13,11,0.78) 0%, rgba(16,13,11,0) 100%)',
+          background: 'linear-gradient(180deg, rgba(16,13,11,0.94) 0%, rgba(16,13,11,0.72) 66%, rgba(16,13,11,0) 100%)',
           color: '#efe8db',
         }}
       >

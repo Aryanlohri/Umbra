@@ -12,24 +12,24 @@ No account. No Umbra server. Local-first by design.
 ## Highlights
 
 ### Drafting Desk & Precision Platen
-- **Original mechanical platen:** Framed cotton paper emerges upward out of a matte knurled rubber and aged-brass platen roller with fluted thumb knobs, curved paper-emergence shadow, etched millimeter scale, and a **gliding brass sighting guide** that kicks on every keystroke.
-- **Exposed twin spools & woven two-tone ribbon:** Both ribbon spools rotate forward with every character struck and spin live with voice amplitude while recording. Flip between **Iron-gall Black** and **Terracotta Red** (`Ctrl+Shift+R`, the `BLK / RED` lever, or clicking either spool) to shift the physical fabric ribbon band inside the platen slot.
-- **Right-margin bell & chime ripple:** A brass margin stop emits a golden concentric ripple in sync with the Web Audio bell right before the line wraps.
+- **Original mechanical platen:** Framed cotton paper emerges upward out of a matte knurled rubber and aged-brass platen roller with **interactive fluted thumb knobs** (click either knob to feed a line forward), rotating knurled tread texture, brushed-brass glint sweeps, curved paper-emergence shadow, etched millimeter scale, and a **gliding brass sighting guide** with carriage-return flyback easing and audio-reactive glow.
+- **Exposed twin spools & woven two-tone ribbon:** Both ribbon spools rotate forward with every character struck and spin live with voice amplitude while recording. Flip between **Iron-gall Black** and **Terracotta Red** (`Ctrl+Shift+R`, the `BLK / RED` lever, or clicking either spool) to shift the physical fabric ribbon band inside the platen slot with a bespoke mechanical lever click.
+- **Right-margin bell & double chime ripple:** A brass margin stop emits dual concentric golden ripples in sync with the Web Audio bell right before the line wraps.
 - **Swappable desk mats, rulings & props:**
   - **Desk mats:** Smoked walnut · Olive felt · Charcoal slate · Cognac leather
-  - **Paper rulings:** Blank cotton · Dot grid · Ledger ruled · Graph
+  - **Paper rulings:** Blank cotton · Dot grid · Ledger ruled · Graph *(mirrored live across stacked Tray cards)*
   - **Sheet fasteners:** Brass clip · Binder clip · Cloth tape · Eclipse wax seal · Punched edge
   - **Daylight paper tones:** Cream · Ivory · Grey · Kraft · Airmail · Obsidian
-  - **Diagonal window-blind shadow** and **auto-dim writing focus** (desk chrome quietly fades while you type or dictate)
-- **Stacked Card Tray:** Saved sheets fan out on the desk mat as tilted miniature paper cards with staggered entrance choreography, drifting backing sheets, folio stamps (`NO. 01 · 22.12.26`), pinned state, and quick search.
-- **Tactile Micro-Interactions:** Subtle cursor-tracking warm lamp glow across the desk mat, golden sighting-needle **strike sparks** on every keystroke, horizontal silk sheen sweep across the ribbon when flipping `BLK` ↔ `RED`, springy key/pill detents, crescent corona tilt on the **Ink / Dawn** toggle, bouncy checklist `[x]` and copy-check pops, hover-straightening margin notes, and shrinking hairline progress bars inside flash toasts — all honoring `prefers-reduced-motion`.
+  - **Diagonal window-blind shadow**, **auto-dim writing focus**, and optional **Skip opening eclipse** setting
+- **Stacked Card Tray:** Saved sheets fan out on the desk mat as tilted miniature paper cards with staggered entrance choreography, drifting backing sheets, live ruling previews, folio stamps (`NO. 01 · 22.12.26`), pinned state, quick search, and an **Undo** toast when moving a sheet to Recently Deleted.
+- **Tactile Micro-Interactions & Overlays:** Cinematic eclipse splash dissolve into the lit desk, `rAF`-throttled cursor-tracking warm lamp glow across the desk mat, golden sighting-needle **strike sparks** on every keystroke, horizontal silk sheen sweep across the ribbon, smooth breathing fountain-pen nib caret, clickable `chars` / `words` / `min read` counter, one-click dock mute toggle, right-sliding **History** drawer with clickable timeline dots & char deltas, **Desk reference** modal with beveled vintage keycaps, segmented 18-LED analog **VU meter** in `Speech & AI`, coordinated pen-draw SVG diagrams (outline → ghost pass → curve → arrowhead), hover-straightening margin notes, and shrinking hairline progress bars inside flash toasts — all honoring `prefers-reduced-motion`.
 
 ### Organic Ink-Spread Dark Mode
 Press the **Ink / Dawn** eclipse button in the top bar (or hit `Ctrl+Shift+D`) to watch the full-canvas multi-lobed liquid obsidian ink blot bloom organically from the click point across the entire viewport — complete with capillary bleed, satellite droplets, wet meniscus sheen, midpoint swap, soft paper absorption, and a synthesized wet-ink drop sound. Pressing **Dawn** clears the shadow back to daylight linen. Respects `prefers-reduced-motion`.
 
 ### Synthesized Mechanical Sound Engine
 Zero audio files to download — every sound is synthesized via Web Audio with 4 deterministic variations per sound:
-- `key`, `space`, `backspace`, `return` ratchet, margin `bell`, `feed` roller, `page` turn, and wet `ink` drop
+- `key`, `space`, `backspace`, `return` ratchet, margin `bell`, `feed` roller, `page` turn, wet `ink` drop, `ribbon` lever click, and `clip` detent tick
 - Three tunable machine profiles: **Heavy Desktop**, **Travel Portable**, and **Soft Felt Desk**
 
 ### Voice-to-Ink Dictation & AI Composition
