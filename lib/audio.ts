@@ -1,8 +1,8 @@
 import { SoundProfile } from './types';
 
-export type TypewriterSound = 'key' | 'space' | 'backspace' | 'return' | 'bell' | 'feed' | 'page' | 'ink';
+export type TypewriterSound = 'key' | 'space' | 'backspace' | 'return' | 'bell' | 'feed' | 'page' | 'ink' | 'ribbon' | 'clip';
 
-const SOUNDS: TypewriterSound[] = ['key', 'space', 'backspace', 'return', 'bell', 'feed', 'page', 'ink'];
+const SOUNDS: TypewriterSound[] = ['key', 'space', 'backspace', 'return', 'bell', 'feed', 'page', 'ink', 'ribbon', 'clip'];
 const TAKES = 4;
 
 function mulberry32(seed: number): () => number {
@@ -26,6 +26,8 @@ function synthesize(ctx: AudioContext, sound: TypewriterSound, take: number): Au
     feed: 0.42,
     page: 0.5,
     ink: 0.72,
+    ribbon: 0.14,
+    clip: 0.075,
   };
   const length = Math.max(1, Math.floor(durations[sound] * rate));
   const buffer = ctx.createBuffer(1, length, rate);
@@ -110,6 +112,20 @@ function synthesize(ctx: AudioContext, sound: TypewriterSound, take: number): Au
         value = drop + wash;
         break;
       }
+      case 'ribbon': {
+        // Crisp two-stage mechanical brass selector detent click.
+        value += click(0, 0.85, 0.0025, 0.42);
+        value += thud(0, 620, 0.009, 0.18);
+        value += click(0.038, 0.9, 0.003, 0.52);
+        value += thud(0.038, 410, 0.014, 0.22);
+        break;
+      }
+      case 'clip': {
+        // Delicate brass detent / stationery tick.
+        value += click(0, 0.82, 0.002, 0.28);
+        value += thud(0, 880, 0.008, 0.12);
+        break;
+      }
     }
 
     const alpha = sound === 'ink' ? 0.14 : 0.3;
@@ -188,25 +204,28 @@ class SoundEngine {
 
     // Shape machine personality via playback rate and gentle filter.
     const profileRate =
-      sound === 'bell' || sound === 'ink'
+      sound === 'bell' || sound === 'ink' || sound === 'ribbon' || sound === 'clip'
         ? 1
         : this.profile === 'portable'
           ? 1.18
           : this.profile === 'felt'
             ? 0.84
             : 0.98;
-    source.playbackRate.value = profileRate + (sound === 'bell' || sound === 'ink' ? 0 : (Math.random() - 0.5) * 0.08);
+    source.playbackRate.value =
+      profileRate + (sound === 'bell' || sound === 'ink' || sound === 'ribbon' || sound === 'clip' ? 0 : (Math.random() - 0.5) * 0.08);
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value =
       sound === 'ink'
         ? 1200
-        : this.profile === 'felt'
-          ? 1100
-          : this.profile === 'portable'
-            ? 5200
-            : 3400;
+        : sound === 'ribbon' || sound === 'clip'
+          ? 4200
+          : this.profile === 'felt'
+            ? 1100
+            : this.profile === 'portable'
+              ? 5200
+              : 3400;
 
     const gain = ctx.createGain();
     const baseGain =
@@ -218,7 +237,11 @@ class SoundEngine {
             ? 0.55
             : sound === 'ink'
               ? 0.65
-              : (this.profile === 'felt' ? 0.24 : 0.36) + Math.random() * 0.08;
+              : sound === 'ribbon'
+                ? 0.34
+                : sound === 'clip'
+                  ? 0.22
+                  : (this.profile === 'felt' ? 0.24 : 0.36) + Math.random() * 0.08;
     gain.gain.value = baseGain * this.volume;
 
     source.connect(filter);

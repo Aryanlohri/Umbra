@@ -9,6 +9,14 @@
   --umbra-ribbon-bright: #e0765a;
   --umbra-desk: #211b17;
   --amber-live: #e9a13b;
+  --ease-silk: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-brass: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::selection {
+  background: rgba(181, 147, 82, 0.3);
+  color: inherit;
 }
 
 *,
@@ -732,8 +740,291 @@ select:focus-visible {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  border: 1.5px solid #e6cc93;
-  animation: bell-ripple-anim 0.65s ease-out forwards;
+  border: 1.5px solid #f2dfa8;
+  box-shadow: 0 0 8px rgba(230, 204, 147, 0.55);
+  animation: bell-ripple-anim 0.68s var(--ease-silk) forwards;
+}
+
+.bell-ripple-outer {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 180, 115, 0.65);
+  animation: bell-ripple-anim 0.92s var(--ease-silk) 0.1s forwards;
+}
+
+/* Luxury smooth nib caret (replaces harsh binary blink) */
+@keyframes nib-breathe {
+  0%, 100% { opacity: 1; scale: 1 1; }
+  45% { opacity: 0.95; scale: 1 1; }
+  62% { opacity: 0.18; scale: 1 0.88; }
+  80% { opacity: 0.16; scale: 1 0.88; }
+}
+
+.cursor-nib {
+  border-radius: 1px;
+  transform-origin: center center;
+  animation: nib-breathe 1.25s ease-in-out infinite;
+}
+
+/* Screen, drawer, modal, subpage & palette transitions */
+@keyframes view-enter-anim {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.view-enter {
+  animation: view-enter-anim 0.42s var(--ease-silk) both;
+}
+
+@keyframes subpage-in-anim {
+  from {
+    opacity: 0;
+    translate: 14px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.subpage-in {
+  animation: subpage-in-anim 0.34s var(--ease-silk) both;
+}
+
+@keyframes backdrop-fade-anim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.backdrop-fade-in {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: backdrop-fade-anim 0.24s ease-out both;
+}
+
+@keyframes drawer-slide-anim {
+  from {
+    opacity: 0.6;
+    translate: 38px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.drawer-slide-in {
+  animation: drawer-slide-anim 0.38s var(--ease-silk) both;
+}
+
+@keyframes modal-pop-anim {
+  from {
+    opacity: 0;
+    scale: 0.95;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
+.modal-pop {
+  animation: modal-pop-anim 0.32s var(--ease-silk) both;
+}
+
+/* Safe for centered `transform: translateX(-50%)` elements */
+@keyframes menu-pop-anim {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
+.menu-pop {
+  animation: menu-pop-anim 0.24s var(--ease-silk) both;
+}
+
+/* Splash eclipse choreography */
+@keyframes splash-ring-draw {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+.splash-ring {
+  animation: splash-ring-draw 0.95s var(--ease-silk) 0.1s both;
+}
+
+@keyframes splash-crescent-in {
+  from {
+    opacity: 0;
+    scale: 0.84;
+    rotate: -18deg;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+
+.splash-crescent {
+  transform-origin: center;
+  animation: splash-crescent-in 0.85s var(--ease-silk) 0.15s both;
+}
+
+@keyframes splash-rule-anim {
+  from { scale: 0 1; opacity: 0; }
+  to { scale: 1 1; opacity: 0.7; }
+}
+
+.splash-rule {
+  animation: splash-rule-anim 0.8s var(--ease-silk) 0.32s both;
+}
+
+.splash-exit {
+  opacity: 0 !important;
+  scale: 1.035;
+  pointer-events: none;
+  transition: opacity 0.48s var(--ease-silk), scale 0.56s var(--ease-silk);
+}
+
+/* Subtle cotton-fiber ink settle pulse after liquid ink swap */
+@keyframes ink-settle-anim {
+  0% { filter: brightness(0.96) contrast(1.03); }
+  100% { filter: brightness(1) contrast(1); }
+}
+
+.ink-settle {
+  animation: ink-settle-anim 0.55s ease-out;
+}
+
+/* Platen ambient brushed-brass sheen sweep */
+@keyframes platen-glint-anim {
+  0% { translate: -120% 0; opacity: 0; }
+  30% { opacity: 0.6; }
+  100% { translate: 220% 0; opacity: 0; }
+}
+
+.platen-glint {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 240, 206, 0.22) 50%, transparent 100%);
+  animation: platen-glint-anim 1.3s var(--ease-silk) forwards;
+}
+
+.platen-knob {
+  cursor: ns-resize;
+  transition: filter 0.18s ease, transform 0.12s var(--ease-brass);
+}
+
+.platen-knob:hover {
+  filter: brightness(1.14);
+}
+
+.platen-knob:active {
+  transform: scaleY(0.92);
+}
+
+/* Vertical margin ruler folio pulse */
+@keyframes folio-pulse-anim {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(224, 118, 90, 0.7); }
+  100% { transform: scale(1); box-shadow: 0 0 0 11px rgba(224, 118, 90, 0); }
+}
+
+.folio-pulse {
+  animation: folio-pulse-anim 0.65s var(--ease-silk);
+}
+
+/* Vintage beveled keycap pill for ShortcutSheet */
+.keycap-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 180, 115, 0.34);
+  background: linear-gradient(180deg, rgba(255, 248, 232, 0.12) 0%, rgba(255, 248, 232, 0.04) 100%);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: #f4dfb0;
+}
+
+/* Search bar focus gleam */
+.desk-search {
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.24s ease;
+}
+
+.desk-search:focus-within {
+  border-color: rgba(212, 180, 115, 0.56) !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 0 0 3px rgba(212, 180, 115, 0.12), 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+/* Quick 3×5 index card polish */
+.mini-widget {
+  transition: transform 0.32s var(--ease-silk), box-shadow 0.32s var(--ease-silk);
+}
+
+.mini-widget:hover {
+  transform: rotate(0deg) translateY(-4px) !important;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.52) !important;
+}
+
+@keyframes stamp-pop-anim {
+  0% { scale: 0.96; }
+  45% { scale: 1.02; }
+  100% { scale: 1; }
+}
+
+.stamp-pop {
+  animation: stamp-pop-anim 0.26s var(--ease-spring);
+}
+
+/* Hand-drawn diagram node hover & delayed ink fade */
+.diagram-node {
+  transition: opacity 0.2s ease;
+}
+
+.diagram-node:hover path:first-of-type {
+  stroke-width: 1.9;
+  fill: rgba(181, 147, 82, 0.08);
+}
+
+@keyframes ink-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ink-fade-in {
+  animation: ink-fade-in 0.34s ease-out both;
+}
+
+/* Live audio-reactive ring boost on TALK keycap */
+.talk-keycap.pressed::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(224, 118, 90, 0.55);
+  transform: scale(var(--audio-scale, 1));
+  transition: transform 0.07s ease-out;
+  pointer-events: none;
 }
 
 .focus-fade {

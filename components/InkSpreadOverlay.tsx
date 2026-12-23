@@ -162,10 +162,23 @@ export function InkSpreadOverlay({
         // 4. Wet meniscus glint along the advancing rim
         ctx.save();
         traceBlot(radius * 0.985, 0.98, timeFactor);
-        ctx.strokeStyle = `rgba(${rimRgb}, ${(1 - p) * 0.35})`;
-        ctx.lineWidth = 3 + (1 - p) * 4;
+        ctx.strokeStyle = `rgba(${rimRgb}, ${(1 - p) * 0.38})`;
+        ctx.lineWidth = 3 + (1 - p) * 4.5;
         ctx.stroke();
         ctx.restore();
+
+        // 5. Delicate concentric drop-impact meniscus ring at the origin point
+        if (p < 0.44) {
+          const rp = p / 0.44;
+          const easeRing = 1 - Math.pow(1 - rp, 2.4);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(ox, oy, 10 + easeRing * 74, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${rimRgb}, ${(1 - rp) * 0.32})`;
+          ctx.lineWidth = 2.2 - rp * 1.4;
+          ctx.stroke();
+          ctx.restore();
+        }
       } else {
         if (!swapped) {
           swapped = true;
