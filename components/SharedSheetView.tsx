@@ -309,7 +309,7 @@ export function SharedSheetView({
                     if (block.kind === 'diagram') {
                       return (
                         <div key={block.id} style={{ marginBottom: baseFontSize * 0.9 }}>
-                          <DiagramBlock block={block} inkHex={color} fontSize={baseFontSize} onChange={() => {}} />
+                          <DiagramBlock block={block} inkHex={color} fontSize={baseFontSize} onChange={() => {}} readOnly={true} />
                         </div>
                       );
                     }

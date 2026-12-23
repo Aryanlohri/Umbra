@@ -20,6 +20,7 @@ export function MiniWidget({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState('');
+  const [stampId, setStampId] = useState(0);
   const isDark = settings.darkMode;
 
   const previewLines = letter.blocks
@@ -33,13 +34,15 @@ export function MiniWidget({
     const clean = draft.trim();
     if (!clean) return;
     soundEngine.play('return');
+    setStampId((s) => s + 1);
     onAppendText(clean);
     setDraft('');
   };
 
   return (
     <div
-      className="no-print fade-in-up"
+      className={`no-print fade-in-up mini-widget ${stampId > 0 ? 'stamp-pop' : ''}`}
+      key={stampId > 0 ? undefined : 'widget'}
       style={{
         position: 'fixed',
         right: 24,
@@ -71,23 +74,24 @@ export function MiniWidget({
             color: isDark ? '#ede4d3' : '#23201c',
           }}
         >
-          <span className="font-brand" style={{ fontSize: 15, fontWeight: 500, color: isDark ? '#d4b473' : '#b84a32' }}>
+          <span className="font-brand" style={{ fontSize: 15, fontWeight: 500, fontStyle: 'italic', color: isDark ? '#d4b473' : '#b84a32' }}>
             umbra
           </span>
           <span className="font-ui" style={{ fontSize: 8.5, letterSpacing: '0.16em', opacity: 0.55 }}>
             3×5 CARD
           </span>
           <span style={{ flex: 1 }} />
-          <button type="button" onClick={onOpenFull} title="Open full sheet" style={{ background: 'none', border: 'none', opacity: 0.65 }}>
+          <button type="button" className="tactile" onClick={onOpenFull} title="Open full sheet" style={{ background: 'none', border: 'none', opacity: 0.65, padding: 3 }}>
             <IconExpand size={13} />
           </button>
-          <button type="button" onClick={onClose} title="Hide index card" style={{ background: 'none', border: 'none', opacity: 0.65 }}>
+          <button type="button" className="tactile" onClick={onClose} title="Hide index card" style={{ background: 'none', border: 'none', opacity: 0.65, padding: 3 }}>
             <IconClose size={13} />
           </button>
         </div>
 
         <div
-          className="font-type"
+          key={stampId}
+          className={`font-type ${stampId > 0 ? 'stamp-pop' : ''}`}
           style={{
             padding: '6px 18px',
             height: 92,

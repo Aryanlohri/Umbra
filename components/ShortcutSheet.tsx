@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { IconClose } from './Icons';
 
 const SHORTCUTS: [string, string][] = [
@@ -26,15 +26,23 @@ const VOICE_COMMANDS: [string, string][] = [
 ];
 
 export function ShortcutSheet({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
     <div
-      className="no-print"
+      className="no-print backdrop-fade-in"
       onClick={onClose}
       style={{
         position: 'fixed',
         inset: 0,
         zIndex: 45,
-        background: 'rgba(10,8,7,0.52)',
+        background: 'rgba(10,8,7,0.56)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -43,48 +51,55 @@ export function ShortcutSheet({ onClose }: { onClose: () => void }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="fade-in-up"
+        className="modal-pop paper-scroll dark"
         style={{
-          width: 'min(540px, 94vw)',
+          width: 'min(560px, 94vw)',
           maxHeight: '86vh',
           overflowY: 'auto',
           borderRadius: 12,
-          padding: 24,
+          padding: 26,
           background: '#1c1816',
           border: '1px solid rgba(212,180,115,0.34)',
-          boxShadow: '0 24px 60px rgba(0,0,0,0.6)',
+          boxShadow: '0 28px 68px rgba(0,0,0,0.65)',
           color: '#efe8db',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-          <h3 className="font-brand" style={{ margin: 0, fontSize: 28, fontWeight: 400, fontStyle: 'italic', color: '#f0daa6' }}>
-            Desk reference
-          </h3>
-          <button type="button" onClick={onClose} aria-label="Close cheat sheet" style={{ background: 'none', border: 'none', color: '#efe8db', opacity: 0.7 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+          <div>
+            <div className="font-ui" style={{ fontSize: 9.5, letterSpacing: '0.18em', textTransform: 'uppercase', color: '#d4b473', opacity: 0.8 }}>
+              Quick guide
+            </div>
+            <h3 className="font-brand" style={{ margin: '2px 0 0', fontSize: 30, fontWeight: 400, fontStyle: 'italic', color: '#f4e3bb' }}>
+              Desk reference
+            </h3>
+          </div>
+          <button type="button" className="tactile" onClick={onClose} aria-label="Close cheat sheet" style={{ background: 'none', border: 'none', color: '#efe8db', opacity: 0.72, padding: 4 }}>
             <IconClose size={17} />
           </button>
         </div>
 
-        <div className="font-ui" style={{ fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase', color: '#d4b473', marginBottom: 8 }}>
+        <div className="font-ui" style={{ fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase', color: '#d4b473', marginBottom: 10 }}>
           Keyboard
         </div>
-        <div style={{ display: 'grid', gap: 7, marginBottom: 20 }}>
+        <div style={{ display: 'grid', gap: 9, marginBottom: 22 }}>
           {SHORTCUTS.map(([key, desc]) => (
-            <div key={key} style={{ display: 'flex', alignItems: 'baseline', gap: 14, fontSize: 12 }}>
-              <code className="font-ui" style={{ minWidth: 168, color: '#e0765a', fontSize: 11 }}>{key}</code>
-              <span className="font-type" style={{ opacity: 0.82 }}>{desc}</span>
+            <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12 }}>
+              <span style={{ minWidth: 182 }}>
+                <kbd className="font-ui keycap-pill" style={{ fontSize: 10.5 }}>{key}</kbd>
+              </span>
+              <span className="font-type" style={{ opacity: 0.84 }}>{desc}</span>
             </div>
           ))}
         </div>
 
-        <div className="font-ui" style={{ fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase', color: '#d4b473', marginBottom: 8 }}>
+        <div className="font-ui" style={{ fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase', color: '#d4b473', marginBottom: 10 }}>
           Hands-free voice commands
         </div>
-        <div style={{ display: 'grid', gap: 7 }}>
+        <div style={{ display: 'grid', gap: 8 }}>
           {VOICE_COMMANDS.map(([phrase, desc]) => (
             <div key={phrase} style={{ display: 'flex', alignItems: 'baseline', gap: 14, fontSize: 12 }}>
-              <span className="font-ui" style={{ minWidth: 190, color: '#f0daa6', fontSize: 11 }}>{phrase}</span>
-              <span className="font-type" style={{ opacity: 0.82 }}>{desc}</span>
+              <span className="font-ui" style={{ minWidth: 204, color: '#e0765a', fontSize: 11 }}>{phrase}</span>
+              <span className="font-type" style={{ opacity: 0.84 }}>{desc}</span>
             </div>
           ))}
         </div>

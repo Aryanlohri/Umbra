@@ -359,6 +359,8 @@ export function DiagramBlock({
                   strokeWidth={1.35}
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  className="ink-fade-in"
+                  style={{ animationDelay: `${0.54 + idx * 0.08}s` }}
                 />
                 {edge.label && (
                   <text
@@ -368,7 +370,8 @@ export function DiagramBlock({
                     fill={inkHex}
                     fillOpacity={0.72}
                     fontSize={10.5}
-                    className="font-ui"
+                    className="font-ui ink-fade-in"
+                    style={{ animationDelay: `${0.58 + idx * 0.08}s` }}
                   >
                     {edge.label}
                   </text>
@@ -387,11 +390,12 @@ export function DiagramBlock({
             return (
               <g
                 key={p.node.id}
+                className={readOnly ? undefined : 'diagram-node'}
                 style={{ cursor: readOnly ? 'default' : 'pointer' }}
                 onClick={() => !readOnly && setEditingNodeId(p.node.id)}
                 onDoubleClick={() => !readOnly && cycleShape(p.node.id)}
               >
-                <title>Click to rename · Double-click to change shape</title>
+                {!readOnly && <title>Click to rename · Double-click to change shape</title>}
                 <path
                   d={pass1}
                   fill="transparent"
@@ -402,7 +406,7 @@ export function DiagramBlock({
                   strokeLinejoin="round"
                   pathLength={1}
                   strokeDasharray="1"
-                  style={{ animation: 'pen-draw 0.45s ease-out both', animationDelay: `${idx * 0.06}s` }}
+                  style={{ animation: 'pen-draw 0.45s cubic-bezier(0.19, 1, 0.22, 1) both', animationDelay: `${idx * 0.07}s`, transition: 'fill 0.2s ease, stroke-width 0.18s ease' }}
                 />
                 <path
                   d={pass2}
@@ -412,6 +416,8 @@ export function DiagramBlock({
                   strokeWidth={0.85}
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  className="ink-fade-in"
+                  style={{ animationDelay: `${0.16 + idx * 0.07}s` }}
                 />
                 {p.lines.map((line, li) => (
                   <text
@@ -422,7 +428,8 @@ export function DiagramBlock({
                     fill={inkHex}
                     fillOpacity={0.9}
                     fontSize={12.5}
-                    className="font-type"
+                    className="font-type ink-fade-in"
+                    style={{ animationDelay: `${0.2 + idx * 0.07}s` }}
                   >
                     {line}
                   </text>

@@ -81,9 +81,9 @@ export function MicTester({ dark }: { dark: boolean }) {
         <button
           type="button"
           onClick={active ? stop : () => void start()}
-          className="font-ui"
+          className="font-ui tactile"
           style={{
-            padding: '4px 10px',
+            padding: '4px 11px',
             borderRadius: 999,
             border: 'none',
             background: active ? '#b84a32' : dark ? '#d4b473' : '#23201c',
@@ -94,15 +94,27 @@ export function MicTester({ dark }: { dark: boolean }) {
           {active ? 'Stop mic test' : 'Test microphone'}
         </button>
       </div>
-      <div style={{ height: 6, borderRadius: 99, overflow: 'hidden', background: dark ? 'rgba(255,255,255,0.08)' : 'rgba(35,32,28,0.12)' }}>
-        <div
-          style={{
-            height: '100%',
-            width: `${Math.round(level * 100)}%`,
-            background: level > 0.78 ? '#b84a32' : dark ? '#d4b473' : '#8a6b32',
-            transition: 'width 0.06s linear',
-          }}
-        />
+      {/* Segmented analog brass / amber / terracotta VU meter with peak hold */}
+      <div style={{ display: 'flex', gap: 3, alignItems: 'center', height: 10 }}>
+        {Array.from({ length: 18 }, (_, i) => {
+          const threshold = (i + 1) / 18;
+          const lit = level >= threshold - 0.04;
+          const isPeak = active && peak > 0.05 && Math.abs(peak - threshold) < 0.055;
+          const color = i >= 14 ? '#e0765a' : i >= 10 ? '#e6b158' : dark ? '#d4b473' : '#8a6b32';
+          return (
+            <div
+              key={i}
+              style={{
+                flex: 1,
+                height: isPeak ? 10 : lit ? 8 : 5,
+                borderRadius: 1.5,
+                background: lit || isPeak ? color : dark ? 'rgba(255,255,255,0.09)' : 'rgba(35,32,28,0.12)',
+                boxShadow: lit ? `0 0 6px ${i >= 14 ? 'rgba(224,118,90,0.45)' : 'rgba(212,180,115,0.32)'}` : 'none',
+                transition: 'background-color 0.07s ease-out, height 0.08s ease-out',
+              }}
+            />
+          );
+        })}
       </div>
       {error && <div className="font-ui" style={{ fontSize: 11, color: '#b84a32' }}>{error}</div>}
     </div>

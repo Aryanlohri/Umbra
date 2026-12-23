@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { LetterBlock, uid } from '@/lib/types';
+import { soundEngine } from '@/lib/audio';
 
 export interface SlashOption {
   cmd: string;
@@ -102,82 +103,93 @@ export function SlashMenu({
   };
 
   return (
-    <div
-      className="no-print fade-in-up"
-      role="dialog"
-      aria-label="Insert block"
-      style={{
-        position: 'fixed',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        bottom: bottomPx,
-        zIndex: 34,
-        width: 'min(390px, 92vw)',
-        padding: 8,
-        borderRadius: 10,
-        background: 'rgba(26,22,20,0.97)',
-        border: '1px solid rgba(212,180,115,0.34)',
-        boxShadow: '0 18px 42px rgba(0,0,0,0.56)',
-        color: '#efe8db',
-      }}
-    >
-      <input
-        autoFocus
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="Filter blocks… (↑↓ Enter)"
-        className="font-ui"
-        style={{
-          width: '100%',
-          background: 'rgba(255,255,255,0.06)',
-          border: '1px solid rgba(212,180,115,0.2)',
-          borderRadius: 6,
-          padding: '6px 10px',
-          fontSize: 12,
-          color: '#efe8db',
-          marginBottom: 6,
-          outline: 'none',
-        }}
+    <>
+      <div
+        className="no-print"
+        onClick={onClose}
+        aria-hidden="true"
+        style={{ position: 'fixed', inset: 0, zIndex: 33 }}
       />
-      {items.length === 0 ? (
-        <div className="font-ui" style={{ fontSize: 11.5, opacity: 0.55, padding: '8px 10px' }}>
-          No matching block type.
-        </div>
-      ) : (
-        items.map((opt, idx) => {
-          const active = idx === activeIdx;
-          return (
-            <button
-              key={opt.cmd}
-              type="button"
-              onMouseEnter={() => setActiveIdx(idx)}
-              onClick={() => {
-                onSelect(opt.create());
-                onClose();
-              }}
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'baseline',
-                gap: 10,
-                padding: '7px 10px',
-                borderRadius: 6,
-                background: active ? 'rgba(212,180,115,0.18)' : 'none',
-                border: 'none',
-                textAlign: 'left',
-                color: '#efe8db',
-              }}
-            >
-              <span className="font-ui" style={{ fontSize: 11.5, fontWeight: 600, color: '#e0765a', width: 68 }}>
-                {opt.cmd}
-              </span>
-              <span className="font-type" style={{ fontSize: 13.5 }}>{opt.label}</span>
-              <span className="font-ui" style={{ fontSize: 10.5, opacity: 0.55, marginLeft: 'auto' }}>{opt.desc}</span>
-            </button>
-          );
-        })
-      )}
-    </div>
+      <div
+        className="no-print menu-pop"
+        role="dialog"
+        aria-label="Insert block"
+        style={{
+          position: 'fixed',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          bottom: bottomPx,
+          zIndex: 34,
+          width: 'min(404px, 92vw)',
+          padding: 9,
+          borderRadius: 11,
+          background: 'rgba(26,22,20,0.97)',
+          border: '1px solid rgba(212,180,115,0.34)',
+          boxShadow: '0 22px 48px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,244,218,0.08)',
+          color: '#efe8db',
+        }}
+      >
+        <input
+          autoFocus
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="Filter blocks… (↑↓ Enter)"
+          className="font-ui"
+          style={{
+            width: '100%',
+            background: 'rgba(255,255,255,0.06)',
+            border: '1px solid rgba(212,180,115,0.22)',
+            borderRadius: 6,
+            padding: '7px 10px',
+            fontSize: 12,
+            color: '#efe8db',
+            marginBottom: 6,
+            outline: 'none',
+          }}
+        />
+        {items.length === 0 ? (
+          <div className="font-ui" style={{ fontSize: 11.5, opacity: 0.55, padding: '8px 10px' }}>
+            No matching block type.
+          </div>
+        ) : (
+          items.map((opt, idx) => {
+            const active = idx === activeIdx;
+            return (
+              <button
+                key={opt.cmd}
+                type="button"
+                onMouseEnter={() => setActiveIdx(idx)}
+                onClick={() => {
+                  soundEngine.play('clip');
+                  onSelect(opt.create());
+                  onClose();
+                }}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: 10,
+                  padding: '8px 10px 8px 12px',
+                  borderRadius: 6,
+                  background: active ? 'rgba(212,180,115,0.16)' : 'none',
+                  border: 'none',
+                  borderLeft: active ? '2px solid #d4b473' : '2px solid transparent',
+                  textAlign: 'left',
+                  color: '#efe8db',
+                  transition: 'background-color 0.14s ease, border-color 0.14s ease, padding-left 0.16s cubic-bezier(0.19, 1, 0.22, 1)',
+                }}
+              >
+                <span className="font-ui" style={{ fontSize: 11.5, fontWeight: 600, color: '#e0765a', width: 68 }}>
+                  {opt.cmd}
+                </span>
+                <span className="font-type" style={{ fontSize: 13.5 }}>{opt.label}</span>
+                <span className="font-ui" style={{ fontSize: 10.5, opacity: 0.55, marginLeft: 'auto' }}>{opt.desc}</span>
+              </button>
+            );
+          })
+        )}
+      </div>
+    </>
   );
 }
