@@ -183,7 +183,7 @@ Umbra exports as a pure static site (`output: 'export'` → `out/`):
 | `Ctrl` + `Shift` + `Space` *(Windows app)* | Bring Umbra to front & roll in a fresh sheet |
 | `?` / `Esc` | Toggle Desk reference / close active overlay (or return to Tray) |
 
-**Hands-free voice commands:** Say `"red ribbon"` · `"black ribbon"` · `"drop ink"` · `"clear eclipse"` · `"margin note: …"` · `"new heading …"` · `"undo that"` · `"redo"` · `"fresh sheet"`.
+**Hands-free voice commands:** Say `"make a table …"` (columns/rows or `"3 by 2"`), `"write python code …"`, `"make a checklist …"`, `"draw a diagram A to B"`, `"add a quote …"` for **live on-paper block previews** as you speak (works zero-key, and upgrades in-place when AI is connected) — plus `"red ribbon"` · `"black ribbon"` · `"drop ink"` · `"clear eclipse"` · `"margin note: …"` · `"new heading …"` · `"undo that"` · `"redo"` · `"fresh sheet"`.
 
 ---
 
@@ -226,6 +226,7 @@ lib/
   audio.ts                      # Multi-take Web Audio synthesizer, profiles & custom sample loader
   speech.ts                     # Pluggable Browser, Deepgram, Local Whisper & Groq/Ollama hook
   commands.ts                   # Hands-free voice command parser & vocabulary learning detector
+  voiceIntent.ts                # Real-time spoken intent parser (live table/code/checklist/diagram)
   markdown.ts                   # Smart Markdown paste detection & block converter
   transcript.ts                 # Hallucination/subtitle guards, prompt-echo filter & slash parser
   composer.ts                   # Structured LLM composer, fallback cooldown & Voice Edit Mode
@@ -236,7 +237,7 @@ scripts/
   serve-out.mjs                 # Zero-dependency static server for out/ & Playwright E2E
 src-tauri/                      # Tauri v2 Windows desktop app (tray icon, hotkey, icons)
 tests/
-  core.test.ts                  # Native node:test unit suite (10 tests across 6 suites)
+  core.test.ts                  # Native node:test unit suite (12 tests across 7 suites)
   e2e/umbra.spec.ts             # Playwright E2E tests (Desktop Chrome + Pixel 7 mobile)
 .github/workflows/
   check.yml                     # CI: typecheck, unit tests, static build & Playwright E2E

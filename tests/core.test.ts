@@ -14,6 +14,7 @@ import {
 import { parseComposedBlocks } from '../lib/composer';
 import { parseImportedLetters } from '../lib/export';
 import { decodeShareLetter, encodeShareLetter } from '../lib/share';
+import { detectLiveVoiceIntent, parseSpokenStructuredBlock } from '../lib/voiceIntent';
 import {
   collectAllTags,
   createLetter,
@@ -241,5 +242,92 @@ describe('zero-backend share links', () => {
 
     assert.equal(await decodeShareLetter('#s=invalid'), null);
     assert.equal(await decodeShareLetter('x.AAAA'), null);
+  });
+});
+
+describe('live spoken structured blocks', () => {
+  it('detects table, code, checklist, diagram, quote, and title intents mid-utterance', () => {
+    assert.equal(detectLiveVoiceIntent('make a table')?.kind, 'table');
+    assert.equal(detectLiveVoiceIntent('create a 3 by 2 table')?.kind, 'table');
+    assert.deepEqual(detectLiveVoiceIntent('create a 3 by 2 table')?.tableDims, { cols: 3, rows: 2 });
+    assert.equal(detectLiveVoiceIntent('write a python function')?.kind, 'code');
+    assert.equal(detectLiveVoiceIntent('write a python function')?.language, 'python');
+    assert.equal(detectLiveVoiceIntent('write code in typescript debounce')?.language, 'ts');
+    assert.equal(detectLiveVoiceIntent('make a checklist')?.kind, 'checklist');
+    assert.equal(detectLiveVoiceIntent('draw a diagram')?.kind, 'diagram');
+    assert.equal(detectLiveVoiceIntent('add a quote')?.kind, 'quote');
+    assert.equal(detectLiveVoiceIntent('make a title')?.kind, 'title');
+    assert.equal(detectLiveVoiceIntent('hello just dictating a normal sentence here'), null);
+  });
+
+  it('builds structured table, code, checklist, diagram, quote, and title blocks offline', () => {
+    const tableWithRows = parseSpokenStructuredBlock(
+      'make a table with columns item, price, qty rows apple, 2, 5; orange, 3, 2',
+    );
+    assert.equal(tableWithRows?.kind, 'table');
+    assert.deepEqual(tableWithRows?.columns, ['item', 'price', 'qty']);
+    assert.deepEqual(tableWithRows?.rows, [
+      ['apple', '2', '5'],
+      ['orange', '3', '2'],
+    ]);
+
+    const semiTable = parseSpokenStructuredBlock('make a table item, status; platen, ready; ribbon, red');
+    assert.deepEqual(semiTable?.columns, ['item', 'status']);
+    assert.deepEqual(semiTable?.rows, [
+      ['platen', 'ready'],
+      ['ribbon', 'red'],
+    ]);
+
+    const headerTable = parseSpokenStructuredBlock('make a table item, owner, status');
+    assert.deepEqual(headerTable?.columns, ['item', 'owner', 'status']);
+    assert.equal(headerTable?.rows?.length, 1);
+
+    const dimsTable = parseSpokenStructuredBlock('make a 4 column table');
+    assert.equal(dimsTable?.columns?.length, 4);
+    assert.equal(dimsTable?.rows?.length, 2);
+
+    const topicTable = parseSpokenStructuredBlock('make a table for launch week');
+    assert.deepEqual(topicTable?.columns, ['Item', 'Notes', 'Status']);
+    assert.equal(topicTable?.rows?.[0][0], 'launch week');
+
+    const dimsAfterTable = parseSpokenStructuredBlock('make a table with 4 columns');
+    assert.equal(dimsAfterTable?.columns?.length, 4);
+    assert.deepEqual(dimsAfterTable?.rows?.[0], ['', '', '', '']);
+
+    const pyCode = parseSpokenStructuredBlock(
+      'write code in python def greet open paren user underscore name close paren colon new line return user underscore name',
+    );
+    assert.equal(pyCode?.kind, 'code');
+    assert.equal(pyCode?.language, 'python');
+    assert.ok(pyCode?.text.includes('def greet(user_name):'));
+    assert.ok(pyCode?.text.includes('\nreturn user_name'));
+
+    const bashCode = parseSpokenStructuredBlock('create bash script git status');
+    assert.equal(bashCode?.language, 'bash');
+    assert.equal(bashCode?.text, 'git status');
+
+    const sqlCode = parseSpokenStructuredBlock('write a sql query select id from notes');
+    assert.equal(sqlCode?.language, 'sql');
+
+    const checklist = parseSpokenStructuredBlock('make a checklist buy paper, oil platen, and test bell');
+    assert.equal(checklist?.kind, 'checklist');
+    assert.deepEqual(
+      checklist?.items?.map((i) => i.text),
+      ['buy paper', 'oil platen', 'test bell'],
+    );
+
+    const diagram = parseSpokenStructuredBlock('draw a diagram draft leads to review? to ship');
+    assert.equal(diagram?.kind, 'diagram');
+    assert.equal(diagram?.nodes?.length, 3);
+    assert.equal(diagram?.nodes?.[1].shape, 'diamond');
+    assert.equal(diagram?.edges?.length, 2);
+
+    const quote = parseSpokenStructuredBlock('add a quote Stillness sharpens every stroke.');
+    assert.equal(quote?.kind, 'quote');
+    assert.equal(quote?.text, 'Stillness sharpens every stroke.');
+
+    const title = parseSpokenStructuredBlock('make a title Winter Notes');
+    assert.equal(title?.kind, 'title');
+    assert.equal(title?.text, 'Winter Notes');
   });
 });

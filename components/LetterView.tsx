@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FASTENERS,
   FIRST_LINES,
@@ -31,6 +31,7 @@ import { canUseLLM, composeTranscript, rewriteBlockWithVoice } from '@/lib/compo
 import { detectVocabularyCorrection, parseMachineVoiceCommand } from '@/lib/commands';
 import { looksLikeMarkdown, parseMarkdownToBlocks } from '@/lib/markdown';
 import { parseSlashBlock } from '@/lib/transcript';
+import { buildBlockFromVoiceIntent, detectLiveVoiceIntent, parseSpokenStructuredBlock } from '@/lib/voiceIntent';
 import { copyLetterPNG, copyText, downloadMarkdown, exportLetterPNG, printLetter } from '@/lib/export';
 import { buildShareUrl } from '@/lib/share';
 import {
@@ -46,6 +47,7 @@ import { PlatenMechanism } from './PlatenMechanism';
 import { SlashMenu } from './SlashMenu';
 import { HistoryDrawer } from './HistoryDrawer';
 import { LetterBlockView } from './blocks/LetterBlockView';
+import { DiagramBlock } from './blocks/DiagramBlock';
 import {
   IconArrowLeft,
   IconBell,
@@ -460,6 +462,47 @@ export function LetterView({
       }
 
       const ribbonAccent: 'red' | undefined = settingsRef.current.ribbonInkMode === 'red' ? 'red' : undefined;
+      const spokenStructured = parseSpokenStructuredBlock(clean);
+      if (spokenStructured) {
+        if (settingsRef.current.puristMode && letterCharCount(letterRef.current) >= PURIST_CHAR_LIMIT) {
+          ringMarginBell();
+          showFlash('Purist 3,000-character sheet is full.');
+          return;
+        }
+        const initialBlock: LetterBlock = spokenStructured.accent ? spokenStructured : { ...spokenStructured, accent: ribbonAccent };
+        if (!canUseLLM(settingsRef.current.speech)) {
+          appendBlocks([initialBlock], false);
+          return;
+        }
+        saveSnapshot('Before AI compose', letterRef.current.blocks);
+        onUpdateLetter((prev) => ({ ...prev, blocks: [...prev.blocks, initialBlock] }), true);
+        triggerFeedBump();
+        triggerFocusPulse();
+        setStrikeTick((t) => t + 1);
+        soundEngine.play(initialBlock.kind === 'table' || initialBlock.kind === 'diagram' ? 'feed' : 'return');
+        setComposingAI(true);
+        const { blocks, usedAI, warning } = await composeTranscript(clean, settingsRef.current.speech);
+        setComposingAI(false);
+        if (warning) showFlash(warning);
+        if (usedAI && blocks.length > 0) {
+          const stamped: LetterBlock[] = blocks.map((b) => ({
+            ...b,
+            accent: b.accent ?? ribbonAccent,
+            rawTranscript: b.rawTranscript ?? clean,
+          }));
+          onUpdateLetter((prev) => {
+            const idx = prev.blocks.findIndex((b) => b.id === initialBlock.id);
+            if (idx === -1) return prev;
+            const next = [...prev.blocks];
+            next.splice(idx, 1, ...stamped);
+            return { ...prev, blocks: next };
+          }, false);
+          const last = stamped[stamped.length - 1];
+          if (last.kind === 'table' || last.kind === 'diagram') soundEngine.play('feed');
+        }
+        return;
+      }
+
       const placeholderId = uid();
       const rawBlock: LetterBlock = {
         id: placeholderId,
@@ -508,6 +551,7 @@ export function LetterView({
       onUndo,
       onUpdateLetter,
       onUpdateSettings,
+      ringMarginBell,
       runVoiceEdit,
       saveSnapshot,
       showFlash,
@@ -520,6 +564,13 @@ export function LetterView({
   );
 
   const speech = useSpeech({ settings: settings.speech, onFinal: handleFinalTranscript });
+  const liveVoicePreview = useMemo(() => {
+    if (!speech.interim) return null;
+    const intent = detectLiveVoiceIntent(speech.interim);
+    if (!intent) return null;
+    const block = buildBlockFromVoiceIntent(intent, speech.interim);
+    return { intent, block: { ...block, id: 'live-voice-preview' } };
+  }, [speech.interim]);
   const listeningOrBusy = speech.listening || speech.transcribing || composingAI;
   const chromeDimmed =
     (focusWriting || speech.listening) &&
@@ -1334,12 +1385,198 @@ export function LetterView({
                     ))
                   )}
 
-                  {speech.interim && (
+                  {speech.interim && liveVoicePreview ? (
+                    <div
+                      aria-live="polite"
+                      className="ink-fade-in"
+                      style={{
+                        margin: '12px 0 6px',
+                        padding: '12px 14px',
+                        borderRadius: 8,
+                        border: `1px dashed ${isDark ? 'rgba(212,180,115,0.42)' : 'rgba(138,107,50,0.4)'}`,
+                        background: isDark ? 'rgba(212,180,115,0.045)' : 'rgba(181,147,82,0.055)',
+                      }}
+                    >
+                      <div
+                        className="font-ui"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          marginBottom: 8,
+                          fontSize: 9.5,
+                          letterSpacing: '0.16em',
+                          textTransform: 'uppercase',
+                          color: isDark ? '#d4b473' : '#8a6b32',
+                          opacity: 0.9,
+                        }}
+                      >
+                        <span>
+                          {liveVoicePreview.intent.kind === 'code'
+                            ? `Setting live ${liveVoicePreview.intent.language || 'code'} code…`
+                            : liveVoicePreview.intent.kind === 'diagram'
+                              ? 'Sketching live diagram…'
+                              : liveVoicePreview.intent.kind === 'table'
+                                ? 'Drafting live table…'
+                                : liveVoicePreview.intent.kind === 'checklist'
+                                  ? 'Listing live checklist…'
+                                  : liveVoicePreview.intent.kind === 'quote'
+                                    ? 'Setting live quote…'
+                                    : 'Setting live title…'}
+                        </span>
+                        <span style={{ opacity: 0.65, fontStyle: 'italic', textTransform: 'none', letterSpacing: '0.02em', fontSize: 10.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '52%' }}>
+                          “{speech.interim}”
+                        </span>
+                      </div>
+
+                      {liveVoicePreview.block.kind === 'table' && (
+                        <div style={{ overflowX: 'auto' }}>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: Math.max(12, baseFontSize - 2), color: inkHex, opacity: 0.8 }}>
+                            <thead>
+                              <tr>
+                                {(liveVoicePreview.block.columns ?? []).map((col, ci) => (
+                                  <th
+                                    key={ci}
+                                    className="font-ui"
+                                    style={{
+                                      textAlign: 'left',
+                                      padding: '6px 9px',
+                                      fontSize: 10.5,
+                                      letterSpacing: '0.09em',
+                                      textTransform: 'uppercase',
+                                      borderBottom: `1.5px solid ${inkHex}48`,
+                                      borderRight: ci < (liveVoicePreview.block.columns?.length ?? 1) - 1 ? `1px solid ${inkHex}1f` : undefined,
+                                    }}
+                                  >
+                                    {col}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(liveVoicePreview.block.rows ?? []).map((row, ri) => (
+                                <tr key={ri}>
+                                  {(liveVoicePreview.block.columns ?? []).map((_, ci) => (
+                                    <td
+                                      key={ci}
+                                      className="font-type"
+                                      style={{
+                                        padding: '7px 9px',
+                                        borderBottom: `1px solid ${inkHex}22`,
+                                        borderRight: ci < (liveVoicePreview.block.columns?.length ?? 1) - 1 ? `1px solid ${inkHex}18` : undefined,
+                                        minHeight: 28,
+                                      }}
+                                    >
+                                      {row[ci] || <span style={{ opacity: 0.25 }}>—</span>}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+
+                      {liveVoicePreview.block.kind === 'code' && (
+                        <div
+                          style={{
+                            borderRadius: 6,
+                            padding: '10px 12px',
+                            background: isDark ? 'rgba(0,0,0,0.32)' : 'rgba(35,32,28,0.055)',
+                            border: `1px solid ${inkHex}1f`,
+                          }}
+                        >
+                          <div className="font-ui" style={{ fontSize: 9.5, letterSpacing: '0.14em', textTransform: 'uppercase', opacity: 0.55, marginBottom: 5, color: inkHex }}>
+                            {liveVoicePreview.block.language || 'text'}
+                          </div>
+                          <pre className="font-ui" style={{ margin: 0, fontSize: Math.max(11.5, baseFontSize - 2.5), lineHeight: 1.55, color: inkHex, opacity: 0.8, whiteSpace: 'pre-wrap' }}>
+                            {liveVoicePreview.block.text || '// Waiting for code…'}
+                            <span
+                              className="cursor-nib"
+                              style={{ display: 'inline-block', width: 2, height: '1em', marginLeft: 2, verticalAlign: '-2px', background: isDark ? '#d4b473' : '#b84a32' }}
+                            />
+                          </pre>
+                        </div>
+                      )}
+
+                      {liveVoicePreview.block.kind === 'checklist' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, opacity: 0.78 }}>
+                          {(liveVoicePreview.block.items ?? []).map((item, idx) => (
+                            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 9, color: inkHex }}>
+                              <span
+                                style={{
+                                  width: 14,
+                                  height: 14,
+                                  borderRadius: 3,
+                                  border: `1.5px solid ${inkHex}66`,
+                                  flexShrink: 0,
+                                }}
+                              />
+                              <span className="font-type" style={{ fontSize: baseFontSize, lineHeight: 1.45, fontStyle: item.text ? 'normal' : 'italic', opacity: item.text ? 0.92 : 0.45 }}>
+                                {item.text || 'Say items separated by commas…'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {liveVoicePreview.block.kind === 'diagram' && (
+                        <div style={{ opacity: 0.84, pointerEvents: 'none' }}>
+                          <DiagramBlock
+                            block={liveVoicePreview.block}
+                            inkHex={inkHex}
+                            fontSize={baseFontSize}
+                            onChange={() => {}}
+                            readOnly={true}
+                          />
+                        </div>
+                      )}
+
+                      {liveVoicePreview.block.kind === 'quote' && (
+                        <blockquote
+                          className="font-brand"
+                          style={{
+                            margin: 0,
+                            paddingLeft: 14,
+                            borderLeft: `2.5px solid ${currentRibbon === 'red' ? redHex : isDark ? '#d4b473' : '#b59352'}`,
+                            fontSize: baseFontSize + 2,
+                            fontStyle: 'italic',
+                            color: inkHex,
+                            opacity: liveVoicePreview.block.text ? 0.8 : 0.45,
+                            lineHeight: 1.55,
+                          }}
+                        >
+                          {liveVoicePreview.block.text || 'Speak quote text…'}
+                        </blockquote>
+                      )}
+
+                      {liveVoicePreview.block.kind === 'title' && (
+                        <div
+                          className="font-brand"
+                          style={{
+                            textAlign: 'center',
+                            padding: '6px 0 4px',
+                            fontSize: baseFontSize + 8,
+                            letterSpacing: '0.08em',
+                            textTransform: 'uppercase',
+                            color: inkHex,
+                            opacity: liveVoicePreview.intent.body ? 0.82 : 0.42,
+                            borderBottom: `1px solid ${inkHex}26`,
+                          }}
+                        >
+                          {liveVoicePreview.block.text}
+                        </div>
+                      )}
+
+                      <span ref={endRef} />
+                    </div>
+                  ) : speech.interim ? (
                     <p className="font-type" aria-live="polite" style={{ margin: '6px 0 0', fontSize: baseFontSize, lineHeight: 1.56, color: inkHex, opacity: 0.46, fontStyle: 'italic', whiteSpace: 'pre-wrap' }}>
                       {speech.interim}
                       <span ref={endRef} />
                     </p>
-                  )}
+                  ) : null}
 
                   {!speech.interim && (
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minHeight: 24, marginTop: 2 }}>

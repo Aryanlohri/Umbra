@@ -80,4 +80,78 @@ test.describe('Umbra web product E2E', () => {
     expect(overflowX).toBe(false);
     expect(errors).toEqual([]);
   });
+
+  test('sketches live table, code, and diagram blocks during interim speech and commits on final', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.addInitScript(() => {
+      class MockSpeechRecognition {
+        lang = 'en-US';
+        continuous = true;
+        interimResults = true;
+        onresult: ((e: unknown) => void) | null = null;
+        onerror: ((e: unknown) => void) | null = null;
+        onend: (() => void) | null = null;
+        start() {
+          (window as unknown as Record<string, unknown>).__umbraMockRec = this;
+        }
+        stop() {
+          this.onend?.();
+        }
+        abort() {
+          this.onend?.();
+        }
+      }
+      (window as unknown as Record<string, unknown>).SpeechRecognition = MockSpeechRecognition;
+    });
+
+    await page.goto('/');
+    await page.click('body');
+    await expect(page.getByRole('heading', { name: 'Your desk' })).toBeVisible({ timeout: 6000 });
+    await page.getByRole('button', { name: /New sheet/i }).click();
+    await page.getByRole('button', { name: /Start dictation/i }).click();
+
+    const emit = async (text: string, isFinal: boolean) => {
+      await page.evaluate(
+        ({ t, f }) => {
+          const rec = (window as unknown as Record<string, { onresult?: (e: unknown) => void }>).__umbraMockRec;
+          rec?.onresult?.({
+            resultIndex: 0,
+            results: [{ isFinal: f, length: 1, 0: { transcript: t } }],
+          });
+        },
+        { t: text, f: isFinal },
+      );
+    };
+
+    // Live table interim -> finalized editable table
+    await emit('make a table with columns item, price rows apple, 2', false);
+    await expect(page.getByText(/Drafting live table/i)).toBeVisible();
+    await expect(page.locator('table th', { hasText: 'item' })).toBeVisible();
+    await expect(page.locator('table td', { hasText: 'apple' })).toBeVisible();
+    await emit('make a table with columns item, price rows apple, 2; pear, 3', true);
+    await expect(page.getByText(/Drafting live table/i)).toBeHidden();
+    await expect(page.getByRole('textbox', { name: 'Row 2 column 1' })).toHaveValue('pear');
+    await expect(page.getByRole('textbox', { name: 'Row 2 column 2' })).toHaveValue('3');
+
+    // Live python code interim -> finalized editable code block
+    await emit('write code in python def greet open paren name close paren colon', false);
+    await expect(page.getByText(/Setting live python code/i)).toBeVisible();
+    await expect(page.locator('pre', { hasText: 'def greet(name):' })).toBeVisible();
+    await emit('write code in python def greet open paren name close paren colon new line return name', true);
+    await expect(page.getByText(/Setting live python code/i)).toBeHidden();
+    await expect(page.locator('pre', { hasText: /def greet\(name\):\s+return name/ })).toBeVisible();
+
+    // Live diagram interim -> finalized SVG diagram
+    await emit('draw a diagram draft to review? to ship', false);
+    await expect(page.getByText(/Sketching live diagram/i)).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Diagram' })).toBeVisible();
+    await emit('draw a diagram draft to review? to ship', true);
+    await expect(page.getByText(/Sketching live diagram/i)).toBeHidden();
+
+    const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflowX).toBe(false);
+    expect(errors).toEqual([]);
+  });
 });

@@ -19,6 +19,11 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 const VOICE_COMMANDS: [string, string][] = [
+  ['“make a table …”', 'Draft a live table (columns, rows, or 3 by 2)'],
+  ['“write python code …”', 'Start a live code block with spoken syntax'],
+  ['“make a checklist …”', 'Split spoken items into live checkboxes'],
+  ['“draw a diagram A to B”', 'Sketch a live SVG flowchart on paper'],
+  ['“add a quote …”', 'Insert an italic pull quote block'],
   ['“red ribbon” / “black ribbon”', 'Switch woven ribbon band'],
   ['“drop ink” / “clear eclipse”', 'Trigger ink-spread dark / light mode'],
   ['“margin note: …”', 'Pin a slanted note in the right gutter'],
