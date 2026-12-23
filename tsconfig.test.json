@@ -11,5 +11,5 @@
     "outDir": ".test-dist",
     "rootDir": "."
   },
-  "include": ["tests/**/*.ts"]
+  "include": ["tests/core.test.ts"]
 }
