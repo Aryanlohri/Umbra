@@ -188,31 +188,31 @@ describe('types & export import helpers', () => {
     assert.ok(md.includes('Margin note:* Verify Friday'));
   });
 
-  it('imports both native Umbra JSON backups and notype pages.json files', () => {
+  it('imports both native Umbra JSON backups and legacy pages.json files', () => {
     const native = createLetter();
     native.blocks = [{ id: 'b1', kind: 'text', text: 'Native Umbra sheet' }];
     const importedNative = parseImportedLetters(JSON.stringify({ app: 'umbra', letters: [native] }));
     assert.equal(importedNative.length, 1);
     assert.equal(importedNative[0].blocks[0].text, 'Native Umbra sheet');
 
-    const notypePayload = JSON.stringify([
+    const legacyPayload = JSON.stringify([
       {
         createdAt: 756000000,
         updatedAt: 756000100,
         glyphs: [
           { text: 'Hello ' },
           { text: 'bad', struck: true },
-          { text: 'notype!' },
+          { text: 'archive!' },
           { block: 'blk1' },
         ],
         blocks: [{ id: 'blk1', kind: 'title', text: 'Imported Heading' }],
       },
     ]);
-    const importedNotype = parseImportedLetters(notypePayload);
-    assert.equal(importedNotype.length, 1);
-    assert.equal(importedNotype[0].blocks[0].text, 'Hello notype!');
-    assert.equal(importedNotype[0].blocks[1].kind, 'title');
-    assert.equal(importedNotype[0].blocks[1].text, 'Imported Heading');
+    const importedLegacy = parseImportedLetters(legacyPayload);
+    assert.equal(importedLegacy.length, 1);
+    assert.equal(importedLegacy[0].blocks[0].text, 'Hello archive!');
+    assert.equal(importedLegacy[0].blocks[1].kind, 'title');
+    assert.equal(importedLegacy[0].blocks[1].text, 'Imported Heading');
   });
 });
 

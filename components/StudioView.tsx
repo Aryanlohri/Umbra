@@ -336,7 +336,7 @@ export function StudioView({
 
   return (
     <DeskBackdrop mat={settings.deskMat} darkMode={isDark} windowShadow={settings.windowShadow}>
-      {/* Slim top desk rail (replaces notype's bottom tab bar completely!) */}
+      {/* Slim top desk rail */}
       <header
         className="no-print studio-header"
         style={{
@@ -1149,14 +1149,14 @@ export function StudioView({
                     <div>
                       <h2 className="font-brand" style={{ margin: '0 0 10px', fontSize: 32, fontWeight: 400 }}>Archive &amp; Backup</h2>
                       <p className="font-ui" style={{ fontSize: 12.5, opacity: 0.7, lineHeight: 1.55 }}>
-                        Export all sheets as JSON, or import an Umbra backup or a <strong>notype</strong> <code>pages.json</code> file.
+                        Export all sheets as JSON, or import an Umbra backup or a legacy <code>pages.json</code> archive.
                       </p>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
                         <button type="button" onClick={() => downloadBackupJSON(letters)} className="font-ui" style={{ padding: '8px 14px', borderRadius: 6, background: accent, color: isDark ? '#1a1612' : '#fff6ee', border: 'none', fontSize: 12 }}>
                           Export JSON backup
                         </button>
                         <button type="button" onClick={() => fileRef.current?.click()} className="font-ui" style={{ padding: '8px 14px', borderRadius: 6, background: 'none', border: `1px solid ${divider}`, fontSize: 12 }}>
-                          Import JSON / notype pages.json
+                          Import JSON / pages.json
                         </button>
                         <input ref={fileRef} type="file" accept=".json,application/json" onChange={handleFileImport} style={{ display: 'none' }} />
                       </div>
@@ -1233,7 +1233,7 @@ export function StudioView({
 
                   <Section title="Stationery & Archive" />
                   <Row icon={<IconDoc size={15} />} title="New sheet defaults" subtitle={`${settings.defaultStyle.paper} · ${settings.defaultStyle.ribbon} · ${settings.defaultStyle.scale}%`} onClick={() => setDeskPage('defaults')} />
-                  <Row icon={<IconArchive size={15} />} title="Backup & import" subtitle="JSON backup or notype pages.json import" onClick={() => setDeskPage('archive')} />
+                  <Row icon={<IconArchive size={15} />} title="Backup & import" subtitle="JSON backup or legacy pages.json import" onClick={() => setDeskPage('archive')} />
                   <Row icon={<IconTrash size={15} />} title="Recently Deleted" subtitle={deletedLetters.length === 0 ? 'Empty' : `${deletedLetters.length} waiting`} onClick={() => setDeskPage('deleted')} />
                   <Row icon={<IconInfo size={15} />} title="About Umbra" subtitle="Drafting desk & voice typewriter" onClick={() => setDeskPage('about')} />
                 </div>

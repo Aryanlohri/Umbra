@@ -229,7 +229,7 @@ lib/
   markdown.ts                   # Smart Markdown paste detection & block converter
   transcript.ts                 # Hallucination/subtitle guards, prompt-echo filter & slash parser
   composer.ts                   # Structured LLM composer, fallback cooldown & Voice Edit Mode
-  export.ts                     # Canvas PNG/Stories renderer, Markdown, print & JSON/notype import
+  export.ts                     # Canvas PNG/Stories renderer, Markdown, print & JSON import
   share.ts                      # Zero-backend #s=… deflate-raw/base64url share-link codec
   desktop.ts                    # Optional Tauri v2 runtime bridge (no-op on web)
 scripts/
@@ -267,13 +267,6 @@ tests/
 ---
 
 <div align="center">
-
-<sub>
-  Inspired by the analog spirit and dictation safeguards of <a href="https://github.com/nishant-Tiwari24/notype">notype</a> by Nishant Tiwari —<br />
-  reimagined around a lit drafting desk, bottom brass platen roller, woven two-tone ribbon, organic ink-spread dark mode, and a local-first TypeScript &amp; Tauri architecture.
-</sub>
-
-<br /><br />
 
 <sub>Released under the <a href="LICENSE"><strong>MIT License</strong></a> · Crafted by <a href="https://github.com/Aryanlohri">Aryanlohri</a></sub>
 

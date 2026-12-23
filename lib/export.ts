@@ -55,7 +55,7 @@ export function printLetter() {
 }
 
 /**
- * Parses either an Umbra JSON backup OR a macOS/Windows `notype` `pages.json` backup.
+ * Parses either an Umbra JSON backup OR a legacy glyph-based `pages.json` backup.
  */
 export function parseImportedLetters(raw: string): UmbraLetter[] {
   const parsed = JSON.parse(raw) as unknown;
@@ -85,7 +85,7 @@ export function parseImportedLetters(raw: string): UmbraLetter[] {
       continue;
     }
 
-    // Notype pages.json format (glyphs + blocks)
+    // Legacy pages.json format (glyphs + blocks)
     if (Array.isArray(obj.glyphs)) {
       const base = createLetter();
       const blocksById = new Map<string, Record<string, unknown>>();

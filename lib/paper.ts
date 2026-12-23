@@ -26,7 +26,7 @@ export function stableJitter(index: number, lineSeed = 0): number {
 
 /**
  * Generates a seamless tileable paper grain texture (mottled patches, fine noise,
- * curved cotton fibres, and specks) matching notype's PaperGrain aesthetic.
+ * curved cotton fibres, and specks) for warm tactile cotton stationery.
  */
 export function getPaperTextureUrl(tone: PaperTone): string {
   if (typeof document === 'undefined') return '';

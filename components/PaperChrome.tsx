@@ -252,7 +252,7 @@ export function FastenerMark({ fastener, dark = false }: { fastener: Fastener; d
   );
 }
 
-/* ───────── Left Vertical Brass Margin Ruler (replaces notype's horizontal chrome rail) ───────── */
+/* ───────── Left Vertical Brass Margin Ruler ───────── */
 
 export function VerticalMarginRuler({
   progress,
