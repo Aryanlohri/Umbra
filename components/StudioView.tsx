@@ -1240,21 +1240,36 @@ export function StudioView({
           </div>
         )}
 
-        {/* Calm scroll-flow shortcut hint (never overlaps tall settings pages) */}
-        <div
+        {/* Calm scroll-flow shortcut hint + subtle Windows app download link (hidden inside Tauri) */}
+        <footer
           className="no-print font-ui"
           style={{
-            marginTop: 48,
-            paddingBottom: 18,
+            marginTop: 52,
+            paddingBottom: 24,
             textAlign: 'center',
             fontSize: 10,
             letterSpacing: '0.12em',
-            color: 'rgba(239,232,219,0.42)',
-            userSelect: 'none',
+            color: 'rgba(239,232,219,0.46)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 9,
           }}
         >
-          Ctrl+N fresh sheet · Ctrl+Shift+D drop ink · Ctrl+Shift+R flip ribbon
-        </div>
+          <span style={{ userSelect: 'none' }}>
+            Ctrl+K palette · Ctrl+N fresh sheet · Ctrl+Shift+D drop ink · Ctrl+Shift+R flip ribbon
+          </span>
+          {showDesktopLink && (
+            <a
+              href="/download/"
+              className="tray-dl-link"
+              title="Download native Windows desktop app (2.7 MB)"
+            >
+              Umbra for Windows (2.7 MB) ↓
+            </a>
+          )}
+        </footer>
       </div>
     </DeskBackdrop>
   );

@@ -44,6 +44,7 @@ test.describe('Umbra web product E2E', () => {
     await page.getByRole('button', { name: /Tray/i }).click();
     await expect(page.getByRole('heading', { name: 'Your desk' })).toBeVisible();
     await expect(page.getByRole('button', { name: /#playwright/i }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /Umbra for Windows/i })).toBeVisible();
 
     // Check no uncaught JS errors
     expect(errors).toEqual([]);
@@ -69,7 +70,11 @@ test.describe('Umbra web product E2E', () => {
     await page.goto('/download/');
     await expect(page.getByRole('heading', { name: /Umbra for Windows/i })).toBeVisible();
     await expect(page.getByRole('link', { name: /Download \.exe/i })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Open web desk/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Open web desk/i }).first()).toBeVisible();
+
+    // Test live interactive Ink / Dawn switch on /download/
+    await page.getByRole('button', { name: /Switch to light paper mode/i }).click();
+    await expect(page.getByRole('button', { name: /Switch to ink dark mode/i })).toBeVisible({ timeout: 4000 });
 
     const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(overflowX).toBe(false);
