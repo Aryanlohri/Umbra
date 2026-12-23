@@ -477,11 +477,13 @@ export function StudioView({
           zIndex: 5,
           height: '100%',
           overflowY: 'auto',
-          padding: '84px 28px 60px',
+          padding: '84px 28px 24px',
+          display: 'flex',
+          flexDirection: 'column',
         }}
       >
         {tab === 'home' ? (
-          <div style={{ maxWidth: 960, margin: '0 auto' }}>
+          <div style={{ width: '100%', maxWidth: 960, margin: '0 auto' }}>
             {/* Search & Tray Header */}
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 34 }}>
               <div>
@@ -801,7 +803,7 @@ export function StudioView({
           </div>
         ) : (
           /* ───────── Desk Settings framed on a cotton folio sheet ───────── */
-          <div style={{ maxWidth: 680, margin: '0 auto', position: 'relative' }}>
+          <div style={{ width: '100%', maxWidth: 680, margin: '0 auto', position: 'relative' }}>
             <div
               aria-hidden="true"
               style={{
@@ -1240,12 +1242,14 @@ export function StudioView({
           </div>
         )}
 
-        {/* Calm scroll-flow shortcut hint + subtle Windows app download link (hidden inside Tauri) */}
+        {/* Anchored bottom footer on short screens, natural scroll-flow footer on tall pages */}
         <footer
           className="no-print font-ui"
           style={{
-            marginTop: 52,
-            paddingBottom: 24,
+            width: '100%',
+            maxWidth: 960,
+            margin: 'auto auto 0',
+            paddingTop: 52,
             textAlign: 'center',
             fontSize: 10,
             letterSpacing: '0.12em',
@@ -1255,8 +1259,10 @@ export function StudioView({
             alignItems: 'center',
             justifyContent: 'center',
             gap: 9,
+            flexShrink: 0,
           }}
         >
+          <div style={{ width: '100%', borderTop: '1px solid rgba(212,180,115,0.1)', marginBottom: 8 }} />
           <span style={{ userSelect: 'none' }}>
             Ctrl+K palette · Ctrl+N fresh sheet · Ctrl+Shift+D drop ink · Ctrl+Shift+R flip ribbon
           </span>
