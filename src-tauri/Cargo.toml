@@ -1,6 +1,6 @@
 [package]
 name = "umbra-desktop"
-version = "0.1.0"
+version = "0.1.1"
 description = "Umbra — warm drafting desk & voice typewriter desktop shell for Windows"
 authors = ["Aryanlohri"]
 license = "MIT"

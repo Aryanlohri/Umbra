@@ -21,7 +21,7 @@ interface ReleaseInfo {
 }
 
 const DEFAULT_RELEASE: ReleaseInfo = {
-  tag: 'v0.1.0',
+  tag: 'v0.1.1',
   exeUrl: REPO_RELEASES_URL,
   msiUrl: REPO_RELEASES_URL,
   exeSizeLabel: '2.7 MB',
@@ -622,7 +622,7 @@ export function DownloadLanding() {
 
             {!release.hasLiveAssets && (
               <p className="font-ui" style={{ marginTop: 14, fontSize: 11, color: textFaint }}>
-                Links open GitHub Releases. Push tag <code style={{ color: accentBrass }}>v0.1.0</code> to auto-publish direct installer assets.
+                Links open GitHub Releases. Push tag <code style={{ color: accentBrass }}>v0.1.1</code> to auto-publish direct installer assets.
               </p>
             )}
           </section>
