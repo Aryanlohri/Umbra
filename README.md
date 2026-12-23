@@ -21,7 +21,9 @@ No account. No Umbra server. Local-first by design.
   - **Sheet fasteners:** Brass clip · Binder clip · Cloth tape · Eclipse wax seal · Punched edge
   - **Daylight paper tones:** Cream · Ivory · Grey · Kraft · Airmail · Obsidian
   - **Diagonal window-blind shadow**, **auto-dim writing focus**, and optional **Skip opening eclipse** setting
-- **Stacked Card Tray:** Saved sheets fan out on the desk mat as tilted miniature paper cards with staggered entrance choreography, drifting backing sheets, live ruling previews, folio stamps (`NO. 01 · 22.12.26`), pinned state, quick search, and an **Undo** toast when moving a sheet to Recently Deleted.
+- **Stacked Card Tray:** Saved sheets fan out on the desk mat as tilted miniature paper cards with staggered entrance choreography, drifting backing sheets, live ruling previews, folio stamps (`NO. 01 · 22.12.26`), pinned state, **sheet tags & filter chips**, **full keyboard navigation** (`↑ ↓ ← →` / `Enter`), quick search, and an **Undo** toast when moving a sheet to Recently Deleted.
+- **Brass Command Palette (`Ctrl/Cmd + K`):** Jump instantly to any saved sheet or run desk actions (new sheet, flip ribbon, drop ink, toggle writing view, mute sound, open Desk settings, export Markdown) without leaving the keyboard.
+- **Responsive Mobile & Tablet Layout:** Tailored breakpoints (`<= 720px` / `<= 500px`), `viewport-fit=cover` safe-area insets, compact dock, and single-column Tray grid on phones with zero horizontal overflow.
 - **Tactile Micro-Interactions & Overlays:** Cinematic eclipse splash dissolve into the lit desk, `rAF`-throttled cursor-tracking warm lamp glow across the desk mat, golden sighting-needle **strike sparks** on every keystroke, horizontal silk sheen sweep across the ribbon, smooth breathing fountain-pen nib caret, clickable `chars` / `words` / `min read` counter, one-click dock mute toggle, right-sliding **History** drawer with clickable timeline dots & char deltas, **Desk reference** modal with beveled vintage keycaps, segmented 18-LED analog **VU meter** in `Speech & AI`, coordinated pen-draw SVG diagrams (outline → ghost pass → curve → arrowhead), hover-straightening margin notes, and shrinking hairline progress bars inside flash toasts — all honoring `prefers-reduced-motion`.
 
 ### Organic Ink-Spread Dark Mode
@@ -78,10 +80,19 @@ Open [http://localhost:3000](http://localhost:3000).
 npm run typecheck
 npm test
 npm run build
-npm start
+npm run test:e2e   # Playwright Desktop Chrome + Pixel 7 mobile against static out/
+npm start          # Serves static out/ on http://127.0.0.1:3000
 ```
 
-Unit tests run via Node's native `node:test` runner (zero test-framework dependencies) and are verified automatically in GitHub Actions on every push and pull request to `main`.
+Unit tests run via Node's native `node:test` runner (zero test-framework dependencies), and Playwright E2E tests verify the built static bundle on both desktop and mobile viewports automatically in GitHub Actions on every push and pull request to `main`.
+
+### Deploy to Vercel or Cloudflare Pages
+Umbra exports as a pure static site (`output: 'export'` → `out/`):
+- **Vercel:** Import the repo directly — `vercel.json` is preconfigured (`outputDirectory: "out"`).
+- **Cloudflare Pages:** Build command `npm run build`, output directory `out`.
+
+### Windows Desktop App (Tauri v2 scaffold)
+A lightweight native Windows shell lives under [`src-tauri/`](src-tauri/README.md) with a system tray menu, global hotkey (`Ctrl+Shift+Space`), clipboard plugin, and zero-dependency runtime bridge (`lib/desktop.ts`). See [src-tauri/README.md](src-tauri/README.md) to generate Windows icons and build the `.msi` / `.exe` installer.
 
 ### Optional: Enable Groq Whisper & AI Composition
 1. Open **Desk → Speech & AI**.
@@ -95,9 +106,11 @@ Unit tests run via Node's native `node:test` runner (zero test-framework depende
 
 | Shortcut | Action |
 | --- | --- |
+| `Ctrl` / `Cmd` + `K` | Open brass command palette |
 | Hold `Space` *(outside inputs)* | Push-to-talk dictation |
 | Type directly *(outside inputs)* | Strike keys onto the active sheet |
 | `/` *(outside inputs)* | Open block insert palette (`/title`, `/code`, `/table`, `/todo`, `/quote`, `/diagram`) |
+| `↑ ↓ ← →` / `Enter` *(on Tray)* | Navigate and open saved sheets |
 | `Ctrl` / `Cmd` + `Shift` + `D` | Drop ink / clear eclipse (dark & light mode transition) |
 | `Ctrl` / `Cmd` + `Shift` + `R` | Flip two-tone ribbon (`BLK` ↔ `RED`) |
 | `Ctrl` / `Cmd` + `N` | Roll in a fresh blank sheet |
@@ -124,6 +137,7 @@ components/
   SharedSheetView.tsx         # Read-only preview for zero-backend #s=… share links
   PaperChrome.tsx             # Desk backdrop, cursor lamp glow, paper surface & fasteners
   MiniWidget.tsx              # Corner 3×5 quick index card
+  CommandPalette.tsx          # Ctrl/Cmd+K brass command & sheet jump palette
   SlashMenu.tsx               # Keyboard-navigable / block insert palette
   HistoryDrawer.tsx           # Revision checkpoint timeline drawer
   ShortcutSheet.tsx           # Keyboard & voice command reference overlay
@@ -144,8 +158,13 @@ lib/
   composer.ts                 # Structured LLM composer, fallback cooldown & Voice Edit Mode
   export.ts                   # Canvas PNG/Stories renderer, Markdown, print & JSON/notype import
   share.ts                    # Zero-backend #s=… deflate/base64url share-link codec
+  desktop.ts                  # Optional Tauri v2 runtime bridge (safe no-op on web)
+scripts/
+  serve-out.mjs               # Zero-dependency static server for out/ & Playwright E2E
+src-tauri/                    # Tauri v2 Windows desktop app scaffold (tray + hotkey)
 tests/
   core.test.ts                # Native node:test unit suite for pure domain & codec modules
+  e2e/umbra.spec.ts           # Playwright E2E smoke tests (Desktop Chrome + Pixel 7)
 ```
 
 ---
@@ -162,8 +181,9 @@ tests/
 
 ## Roadmap
 
-1. **Web polish (current):** Full-canvas ink-spread dark mode, tactile micro-interactions, offline PWA, zero-backend `#s=…` share links, unit tests, and GitHub Actions CI.
-2. **Windows desktop app (next):** Package Umbra as a lightweight native Windows desktop wrapper (Tauri v2) with global push-to-talk hotkey, system tray quick-card, and native clipboard paste-into-cursor.
+1. **Web product (complete):** Static export (`out/`), full-canvas ink-spread dark mode, tactile micro-interactions, `Ctrl+K` command palette, sheet tags, Tray keyboard navigation, mobile/tablet responsiveness, offline PWA, zero-backend `#s=…` share links, unit tests, Playwright E2E suite, and GitHub Actions CI.
+2. **Windows desktop packaging (scaffold ready):** Tauri v2 wrapper in `src-tauri/` with tray menu, global `Ctrl+Shift+Space` hotkey, and `lib/desktop.ts` bridge — next step is generating `icons/icon.ico`, running `npx tauri build`, and optionally adding Windows Credential Manager (`keyring`) + Win32 auto-paste.
+3. **Public deploy & media:** Deploy `out/` to Vercel / Cloudflare Pages and embed a short ink-spread + typing demo GIF here.
 
 ## Credits & Inspiration
 
