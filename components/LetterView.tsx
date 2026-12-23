@@ -869,7 +869,7 @@ export function LetterView({
 
       {/* Slim top desk rail */}
       <header
-        className={`no-print focus-fade ${chromeDimmed ? 'focus-dimmed' : ''}`}
+        className={`no-print focus-fade letter-header ${chromeDimmed ? 'focus-dimmed' : ''}`}
         style={{
           position: 'fixed',
           top: 0,
@@ -912,7 +912,7 @@ export function LetterView({
         <button
           type="button"
           onClick={() => setShowHistory(true)}
-          className="font-ui tactile"
+          className="font-ui tactile hide-xs"
           style={{ background: 'none', border: 'none', fontSize: 10.5, letterSpacing: '0.08em', color: topBarMuted, padding: '4px 6px' }}
           title="Revision timeline"
         >
@@ -942,7 +942,7 @@ export function LetterView({
         <button
           type="button"
           onClick={() => setShowMarginPanel((s) => !s)}
-          className="font-ui tactile"
+          className="font-ui tactile hide-xs"
           style={{ background: 'none', border: 'none', fontSize: 10.5, letterSpacing: '0.06em', color: marginNotes.length > 0 ? redHex : topBarMuted, padding: '4px 6px' }}
           title="Add or view margin notes"
         >
@@ -975,7 +975,7 @@ export function LetterView({
         <button
           type="button"
           onClick={() => onUpdateSettings({ writingView: isFullPaper ? 'desk' : 'full' })}
-          className="font-ui tactile"
+          className="font-ui tactile hide-mobile"
           title={isFullPaper ? 'Zoom out to framed desk view' : 'Expand to full-bleed paper'}
           style={{
             background: !isFullPaper ? 'rgba(212,180,115,0.16)' : 'none',
@@ -993,7 +993,7 @@ export function LetterView({
         <button
           type="button"
           onClick={onOpenShortcuts}
-          className="font-ui tactile"
+          className="font-ui tactile hide-mobile"
           title="Keyboard & voice shortcuts (?)"
           style={{ background: 'none', border: `1px solid ${topBarDivider}`, borderRadius: '50%', width: 24, height: 24, fontSize: 11, color: topBarMuted, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
         >
@@ -1629,7 +1629,7 @@ export function LetterView({
       )}
 
       {/* Anchored bottom dock + round beveled vintage Talk keycap */}
-      <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 16, zIndex: 27, display: 'flex', alignItems: 'center', gap: 14 }} className="no-print">
+      <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 16, zIndex: 27, display: 'flex', alignItems: 'center', gap: 14 }} className="no-print letter-dock-wrap">
         <div className={`desk-dock focus-fade ${chromeDimmed ? 'focus-dimmed' : ''}`} style={{ position: 'relative' }}>
           <button
             type="button"
@@ -1661,10 +1661,10 @@ export function LetterView({
           <button type="button" className="dock-icon-btn" style={dockIconBtn} onClick={() => setShowTextDock((s) => !s)} title="Toggle paste/command strip">
             <IconKeyboard size={15} />
           </button>
-          <button type="button" className="dock-icon-btn" style={dockIconBtn} onClick={cycleRuling} title="Cycle paper ruling">
+          <button type="button" className="dock-icon-btn hide-xs" style={dockIconBtn} onClick={cycleRuling} title="Cycle paper ruling">
             <IconGrid size={14} />
           </button>
-          <button type="button" className="dock-icon-btn" style={dockIconBtn} onClick={cycleFastener} title="Cycle sheet fastener">
+          <button type="button" className="dock-icon-btn hide-xs" style={dockIconBtn} onClick={cycleFastener} title="Cycle sheet fastener">
             <IconPaperclip size={14} />
           </button>
           <button type="button" className="dock-icon-btn" style={dockIconBtn} onClick={() => setOpenMenu((m) => (m === 'paper' ? null : 'paper'))} title="Daylight paper & ribbon wear">

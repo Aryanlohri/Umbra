@@ -1082,6 +1082,86 @@ select:focus-visible {
   text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.5);
 }
 
+/* Responsive tablet & mobile ergonomics */
+@media (max-width: 720px) {
+  .hide-mobile {
+    display: none !important;
+  }
+
+  .studio-header {
+    padding: 0 14px !important;
+    gap: 8px !important;
+  }
+
+  .studio-scroll {
+    padding: 72px 16px calc(48px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .studio-desk-sheet {
+    padding: 28px 20px !important;
+  }
+
+  .letter-header {
+    padding: 0 10px !important;
+    gap: 5px !important;
+    height: 48px !important;
+  }
+
+  .letter-dock-wrap {
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 8px !important;
+    max-width: calc(100vw - 16px);
+  }
+
+  .desk-dock {
+    gap: 7px !important;
+    padding: 6px 10px !important;
+  }
+
+  .talk-keycap {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  .mini-widget {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    transform: none !important;
+  }
+
+  .shared-header {
+    padding: 8px 12px !important;
+    gap: 6px !important;
+  }
+}
+
+@media (max-width: 500px) {
+  .hide-xs {
+    display: none !important;
+  }
+
+  .studio-header .font-brand {
+    font-size: 21px !important;
+  }
+
+  .studio-grid {
+    grid-template-columns: 1fr !important;
+    gap: 20px !important;
+  }
+
+  .letter-header button {
+    font-size: 10px !important;
+    padding: 4px 5px !important;
+  }
+
+  .desk-search {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+}
+
 /* Print / PDF output */
 @media print {
   html,

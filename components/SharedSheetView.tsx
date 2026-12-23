@@ -51,7 +51,7 @@ export function SharedSheetView({
     <DeskBackdrop mat={settings.deskMat} darkMode={isDark} windowShadow={settings.windowShadow}>
       {/* Clean read-only preview bar */}
       <header
-        className="no-print fade-in-up"
+        className="no-print fade-in-up shared-header"
         style={{
           position: 'fixed',
           top: 0,

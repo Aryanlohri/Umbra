@@ -332,7 +332,7 @@ export function StudioView({
     <DeskBackdrop mat={settings.deskMat} darkMode={isDark} windowShadow={settings.windowShadow}>
       {/* Slim top desk rail (replaces notype's bottom tab bar completely!) */}
       <header
-        className="no-print"
+        className="no-print studio-header"
         style={{
           position: 'fixed',
           top: 0,
@@ -443,7 +443,7 @@ export function StudioView({
 
       {/* Main scrollable desk area */}
       <div
-        className="paper-scroll dark"
+        className="paper-scroll dark studio-scroll"
         style={{
           position: 'relative',
           zIndex: 5,
@@ -582,6 +582,7 @@ export function StudioView({
               </div>
             ) : (
               <div
+                className="studio-grid"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fill, minmax(248px, 1fr))',
@@ -788,7 +789,7 @@ export function StudioView({
               tone={settings.defaultStyle.paper}
               darkMode={isDark}
               ruling={settings.paperRuling}
-              className={`drafting-sheet ${isDark ? 'dark-sheet' : ''}`}
+              className={`drafting-sheet studio-desk-sheet ${isDark ? 'dark-sheet' : ''}`}
               style={{ padding: '40px 44px', color: sheetText, minHeight: 540 }}
             >
               <FastenerMark fastener={settings.fastener} dark={isDark} />
