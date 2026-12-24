@@ -177,4 +177,36 @@ test.describe('Umbra web product E2E', () => {
     await expect(page.getByRole('link', { name: /Return to desk/i })).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  test('loads Specimen Folio with dog-ear pin, opens Replay modal, and computes inline margin math', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('/');
+    await page.click('body');
+    await expect(page.getByRole('heading', { name: 'Your desk' })).toBeVisible({ timeout: 6000 });
+
+    // Pinned Specimen Folio renders folded dog-ear button on Tray
+    await expect(page.getByRole('button', { name: 'Unpin sheet' }).first()).toBeVisible();
+
+    // Open Specimen Folio and check Replay modal opens + closes cleanly via Escape
+    await page.getByRole('button', { name: /Specimen Folio/i }).click();
+    await page.getByTitle('Export sheet').click();
+    await page.getByRole('button', { name: /Watch time-lapse replay/i }).click();
+    await expect(page.getByRole('dialog', { name: 'Time-lapse replay' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Time-lapse replay' })).toBeHidden();
+    await expect(page.getByRole('button', { name: /Tray/i })).toBeVisible();
+
+    // Type inline equation on a new sheet and strike the whispered margin calc into ink
+    await page.getByRole('button', { name: /Tray/i }).click();
+    await page.getByRole('button', { name: /New sheet/i }).click();
+    await page.keyboard.type('240*1.18=');
+    const calcBtn = page.getByRole('button', { name: /283\.2/ });
+    await expect(calcBtn).toBeVisible();
+    await calcBtn.click();
+    await expect(page.locator('p').first()).toHaveText('240*1.18= 283.2');
+
+    expect(errors).toEqual([]);
+  });
 });

@@ -14,7 +14,14 @@ import {
 import { parseComposedBlocks } from '../lib/composer';
 import { parseImportedLetters } from '../lib/export';
 import { decodeShareLetter, encodeShareLetter } from '../lib/share';
-import { detectLiveVoiceIntent, parseSpokenStructuredBlock } from '../lib/voiceIntent';
+import {
+  applyVoiceMutation,
+  detectLiveVoiceIntent,
+  parseSpokenStructuredBlock,
+  parseVoiceMutation,
+} from '../lib/voiceIntent';
+import { detectInlineMarginCalc, evaluateMarginMath } from '../lib/marginCalc';
+import { createWelcomeLetter } from '../lib/types';
 import {
   collectAllTags,
   createLetter,
@@ -329,5 +336,71 @@ describe('live spoken structured blocks', () => {
     const title = parseSpokenStructuredBlock('make a title Winter Notes');
     assert.equal(title?.kind, 'title');
     assert.equal(title?.text, 'Winter Notes');
+  });
+
+  it('mutates existing table, checklist, diagram, and tail blocks hands-free', () => {
+    const welcome = createWelcomeLetter();
+    assert.equal(welcome.pinned, true);
+    assert.ok(welcome.blocks.some((b) => b.kind === 'table'));
+    assert.ok(welcome.blocks.some((b) => b.kind === 'checklist'));
+
+    const addRow = parseVoiceMutation('add a row "new quote", Italic pull quote');
+    assert.equal(addRow?.type, 'addRow');
+    const afterRow = applyVoiceMutation(welcome.blocks, addRow!);
+    assert.ok(afterRow);
+    const tbl = afterRow.blocks.find((b) => b.kind === 'table')!;
+    assert.equal(tbl.rows?.length, 5);
+
+    const check = parseVoiceMutation('check off Replay');
+    assert.equal(check?.type, 'checkItem');
+    const afterCheck = applyVoiceMutation(afterRow.blocks, check!);
+    assert.ok(afterCheck);
+    const list = afterCheck.blocks.find((b) => b.kind === 'checklist')!;
+    assert.equal(list.items?.[0].checked, true);
+
+    const addTask = parseVoiceMutation('add task Export video reel');
+    assert.equal(addTask?.type, 'addChecklistItem');
+    const afterTask = applyVoiceMutation(afterCheck.blocks, addTask!);
+    assert.ok(afterTask);
+    assert.equal(afterTask.blocks.find((b) => b.kind === 'checklist')?.items?.length, 4);
+
+    const conn = parseVoiceMutation('connect Pencil draft to Ship');
+    assert.equal(conn?.type, 'connectNodes');
+    const afterConn = applyVoiceMutation(afterTask.blocks, conn!);
+    assert.ok(afterConn);
+    assert.equal(afterConn.blocks.find((b) => b.kind === 'diagram')?.edges?.length, 3);
+
+    const conv = parseVoiceMutation('turn that into a quote');
+    assert.equal(conv?.type, 'convertLast');
+    const afterConv = applyVoiceMutation([{ id: 'x', kind: 'text', text: 'Ink settles.' }], conv!);
+    assert.equal(afterConv?.blocks[0].kind, 'quote');
+  });
+});
+
+describe('graphite margin calculator', () => {
+  it('safely evaluates arithmetic, percentages, and trailing inline equations', () => {
+    assert.equal(evaluateMarginMath('calculate 15% of 4,200', true)?.formatted, '630');
+    assert.equal(evaluateMarginMath('what is 240 times 1.18', true)?.formatted, '283.2');
+    assert.equal(evaluateMarginMath('20% off 150', true)?.formatted, '120');
+    assert.equal(evaluateMarginMath('100 + 18%', true)?.formatted, '118');
+    assert.equal(evaluateMarginMath('(12 + 8) * 3 =', true)?.formatted, '60');
+    assert.equal(evaluateMarginMath('404 =', true), null);
+    assert.equal(evaluateMarginMath('just normal prose with 42', true), null);
+    assert.equal(evaluateMarginMath('10 / 0 =', true), null);
+    assert.equal(detectInlineMarginCalc('Budget total: 240 * 1.18 =')?.formatted, '283.2');
+    assert.equal(detectInlineMarginCalc('No equals sign here'), null);
+  });
+});
+
+describe('specimen folio', () => {
+  it('seeds a pinned guide sheet featuring table, checklist, code, diagram, and margin note', () => {
+    const specimen = createWelcomeLetter();
+    assert.equal(specimen.pinned, true);
+    assert.deepEqual(specimen.tags, ['guide']);
+    const kinds = new Set(specimen.blocks.map((b) => b.kind));
+    for (const k of ['title', 'text', 'quote', 'table', 'checklist', 'code', 'diagram'] as const) {
+      assert.ok(kinds.has(k), `missing block kind: ${k}`);
+    }
+    assert.equal(specimen.marginNotes?.length, 1);
   });
 });
