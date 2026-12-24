@@ -85,7 +85,7 @@ flowchart LR
   - **Rulings:** Blank cotton · Dot grid · Ledger ruled · Graph *(mirrored live across stacked Tray cards)*
   - **Fasteners:** Brass clip · Binder clip · Cloth tape · Eclipse wax seal · Punched edge
 - **Bespoke Web Audio synthesizer (zero audio files):** `key`, `space`, `backspace`, `return` ratchet, margin `bell`, `feed` roller, `page` turn, wet `ink` drop, two-stage `ribbon` lever click, and `clip` detent tick — 4 deterministic takes per sound, 3 profiles (**Heavy Desktop**, **Travel Portable**, **Soft Felt Desk**), plus custom WAV/MP3 sample uploads.
-- **Crafted motion:** Eclipse splash curtain dissolve (*optional Skip setting*), `rAF`-throttled cursor-tracking warm lamp glow, carriage-return flyback easing, breathing fountain-pen nib caret, bouncing `[x]` checkboxes & copy checks, right-sliding **History** drawer with clickable timeline ticks, beveled vintage keycaps in **Desk reference**, 18-segment analog **VU meter** in `Speech & AI`, synchronized pen-draw SVG diagrams, and auto-dismiss toast progress bars.
+- **Crafted motion & tactile physics:** Eclipse splash curtain dissolve (*optional Skip setting*), **wet iron-gall ink drying** on struck glyphs, **folded dog-ear corners** & specular brass parallax on Tray cards, `rAF`-throttled cursor-tracking warm lamp glow, carriage-return flyback easing, breathing fountain-pen nib caret, bouncing `[x]` checkboxes, right-sliding **History** drawer with timeline ticks, beveled vintage keycaps, 18-segment analog **VU meter**, synchronized pen-draw SVG diagrams, and auto-dismiss toast progress bars.
 
 </details>
 
@@ -98,7 +98,7 @@ flowchart LR
 - **Carbon Copy & History:** Every AI-composed block preserves its raw spoken transcript for one-click peek/revert, and checkpoints can be scrubbed and restored anytime.
 - **Voice Edit Mode:** Click the mic on any block to rewrite or convert it by voice with a before/after diff preview.
 - **Zero-backend Shareable Links (`#s=…`):** Compresses the active sheet (`deflate-raw` via `CompressionStream` with base64url fallback) straight into the URL hash fragment. Recipients view a read-only sheet with **Copy .md**, **Ink / Dawn**, and **Save copy to my desk** — nothing touches a server.
-- **Platen-framed Exports:** Copy plain text · Copy / Download **Markdown** (GFM tables, Mermaid diagrams & margin notes) · **Copy PNG card** to clipboard · Save **4:5**, **16:9**, **9:16 Stories** cards (with the Brass Platen rendered beneath) · Save full-sheet PNG · **Print / Save as PDF**.
+- **Platen-framed Exports & Time-Lapse Replay:** **9:16 Time-Lapse Video Replay** (`.webm` reel export with live brass platen, sighting needle & wet-ink drying) · Copy plain text · Copy / Download **Markdown** (GFM tables, Mermaid diagrams & margin notes) · **Copy PNG card** · Save **4:5**, **16:9**, **9:16 Stories** cards · Save full-sheet PNG · **Print / Save as PDF** · custom Open Graph preview cards.
 - **Installable Offline PWA + Responsive Mobile Layout:** `manifest.json`, eclipse SVG icon, shell-caching `sw.js`, `viewport-fit=cover` safe-area insets, and clean mobile/tablet breakpoints with zero horizontal overflow.
 
 </details>
@@ -212,6 +212,8 @@ components/
   CommandPalette.tsx            # Ctrl/Cmd+K brass command & sheet jump palette
   SlashMenu.tsx                 # Keyboard-navigable / block insert palette
   HistoryDrawer.tsx             # Sliding revision timeline drawer with char deltas
+  ReplayModal.tsx               # 9:16 Canvas time-lapse replay & .webm video reel export
+  NotFoundDesk.tsx              # Interactive Folio 404 page with eclipse wash & platen
   ShortcutSheet.tsx             # Desk reference modal with beveled vintage keycaps
   MiniWidget.tsx                # Corner 3×5 quick index card
   MicTester.tsx                 # 18-segment analog VU meter widget
@@ -226,7 +228,8 @@ lib/
   audio.ts                      # Multi-take Web Audio synthesizer, profiles & custom sample loader
   speech.ts                     # Pluggable Browser, Deepgram, Local Whisper & Groq/Ollama hook
   commands.ts                   # Hands-free voice command parser & vocabulary learning detector
-  voiceIntent.ts                # Real-time spoken intent parser (live table/code/checklist/diagram)
+  voiceIntent.ts                # Real-time spoken intent & hands-free mutation parser
+  marginCalc.ts                 # Safe recursive-descent graphite margin calculator
   markdown.ts                   # Smart Markdown paste detection & block converter
   transcript.ts                 # Hallucination/subtitle guards, prompt-echo filter & slash parser
   composer.ts                   # Structured LLM composer, fallback cooldown & Voice Edit Mode
@@ -237,7 +240,7 @@ scripts/
   serve-out.mjs                 # Zero-dependency static server for out/ & Playwright E2E
 src-tauri/                      # Tauri v2 Windows desktop app (tray icon, hotkey, icons)
 tests/
-  core.test.ts                  # Native node:test unit suite (12 tests across 7 suites)
+  core.test.ts                  # Native node:test unit suite (15 tests across 9 suites)
   e2e/umbra.spec.ts             # Playwright E2E tests (Desktop Chrome + Pixel 7 mobile)
 .github/workflows/
   check.yml                     # CI: typecheck, unit tests, static build & Playwright E2E
