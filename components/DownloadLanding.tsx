@@ -15,6 +15,8 @@ interface ReleaseInfo {
   tag: string;
   exeUrl: string;
   msiUrl: string;
+  exeName?: string;
+  msiName?: string;
   exeSizeLabel: string;
   msiSizeLabel: string;
   hasLiveAssets: boolean;
@@ -307,9 +309,45 @@ export function DownloadLanding() {
 
   useEffect(() => {
     let active = true;
-    fetch(REPO_API_LATEST, { headers: { Accept: 'application/vnd.github+json' } })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { tag_name?: string; assets?: { name?: string; browser_download_url?: string; size?: number }[] } | null) => {
+    const loadRelease = async () => {
+      try {
+        // Prefer same-origin Vercel proxy so downloads stay on this domain and avoid GitHub API rate limits.
+        const proxyRes = await fetch('/api/download?info=1');
+        if (proxyRes.ok) {
+          const data = (await proxyRes.json()) as {
+            tag?: string;
+            exeUrl?: string | null;
+            msiUrl?: string | null;
+            exeName?: string | null;
+            msiName?: string | null;
+            exeSize?: number;
+            msiSize?: number;
+          };
+          if (active && (data.exeUrl || data.msiUrl)) {
+            setRelease({
+              tag: data.tag || 'latest',
+              exeUrl: data.exeUrl || REPO_RELEASES_URL,
+              msiUrl: data.msiUrl || REPO_RELEASES_URL,
+              exeName: data.exeName || undefined,
+              msiName: data.msiName || undefined,
+              exeSizeLabel: formatMB(data.exeSize, '2.7 MB'),
+              msiSizeLabel: formatMB(data.msiSize, '3.7 MB'),
+              hasLiveAssets: true,
+            });
+            return;
+          }
+        }
+      } catch {
+        // Pure static host (e.g. local preview) — fall back to GitHub Releases API below.
+      }
+
+      try {
+        const res = await fetch(REPO_API_LATEST, { headers: { Accept: 'application/vnd.github+json' } });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          tag_name?: string;
+          assets?: { name?: string; browser_download_url?: string; size?: number }[];
+        };
         if (!active || !data?.assets?.length) return;
         const exe = data.assets.find((a) => a.name?.endsWith('-setup.exe') || a.name?.endsWith('.exe'));
         const msi = data.assets.find((a) => a.name?.endsWith('.msi'));
@@ -318,14 +356,17 @@ export function DownloadLanding() {
           tag: data.tag_name || 'latest',
           exeUrl: exe?.browser_download_url || REPO_RELEASES_URL,
           msiUrl: msi?.browser_download_url || REPO_RELEASES_URL,
+          exeName: exe?.name,
+          msiName: msi?.name,
           exeSizeLabel: formatMB(exe?.size, '2.7 MB'),
           msiSizeLabel: formatMB(msi?.size, '3.7 MB'),
           hasLiveAssets: true,
         });
-      })
-      .catch(() => {
+      } catch {
         // Offline or no published release tag yet — keep link to /releases/latest.
-      });
+      }
+    };
+    void loadRelease();
     return () => {
       active = false;
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
@@ -577,6 +618,7 @@ export function DownloadLanding() {
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
               <a
                 href={release.exeUrl}
+                download={release.hasLiveAssets ? release.exeName || true : undefined}
                 target={release.hasLiveAssets ? undefined : '_blank'}
                 rel="noopener noreferrer"
                 className="font-ui tactile cta-luxury"
@@ -600,6 +642,7 @@ export function DownloadLanding() {
 
               <a
                 href={release.msiUrl}
+                download={release.hasLiveAssets ? release.msiName || true : undefined}
                 target={release.hasLiveAssets ? undefined : '_blank'}
                 rel="noopener noreferrer"
                 className="font-ui tactile"
