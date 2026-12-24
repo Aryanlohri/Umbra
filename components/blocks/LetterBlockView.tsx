@@ -28,6 +28,7 @@ function InkedText({
   inkHex,
   struckIndices,
   revealCount,
+  wetTail = false,
   seedOffset = 0,
 }: {
   text: string;
@@ -35,13 +36,14 @@ function InkedText({
   inkHex: string;
   struckIndices?: number[];
   revealCount?: number;
+  wetTail?: boolean;
   seedOffset?: number;
 }) {
   const ribbon = getRibbon(style.ribbon);
   const struck = struckIndices?.length ? new Set(struckIndices) : null;
   const shown = typeof revealCount === 'number' ? text.slice(0, revealCount) : text;
 
-  if (style.ribbon === 'clean' && !struck && typeof revealCount !== 'number') {
+  if (style.ribbon === 'clean' && !struck && typeof revealCount !== 'number' && !wetTail) {
     return <span style={{ color: inkHex }}>{shown}</span>;
   }
 
@@ -50,11 +52,15 @@ function InkedText({
     const opacity = Math.max(0.45, Math.min(1, ribbon.base - ribbon.variation * n));
     const jitterY = style.ribbon === 'clean' ? 0 : stableJitter(idx, seedOffset);
     const isLastRevealed = typeof revealCount === 'number' && idx === totalShown - 1;
+    const isWet =
+      (typeof revealCount === 'number' && idx >= Math.max(0, totalShown - 3)) ||
+      (wetTail && idx === totalShown - 1 && !/\s/.test(ch));
     const isStruck = struck?.has(idx) ?? false;
+    const cls = isLastRevealed ? 'glyph-hit wet-ink-char' : isWet ? 'wet-ink-char' : undefined;
     return (
       <span
-        key={idx}
-        className={isLastRevealed ? 'glyph-hit' : undefined}
+        key={isWet ? `${idx}-${totalShown}` : idx}
+        className={cls}
         style={{
           color: inkHex,
           opacity,
@@ -483,6 +489,7 @@ export function LetterBlockView({
               inkHex={inkHex}
               struckIndices={block.struckIndices}
               revealCount={revealCount}
+              wetTail={index === total - 1}
               seedOffset={index + 1}
             />
           </p>
