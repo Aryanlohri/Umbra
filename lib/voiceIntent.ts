@@ -331,3 +331,182 @@ export function parseSpokenStructuredBlock(raw: string): LetterBlock | null {
   if (!intent) return null;
   return buildBlockFromVoiceIntent(intent, raw.trim());
 }
+
+export type VoiceMutation =
+  | { type: 'addRow'; cells: string[] }
+  | { type: 'checkItem'; target: string; checked: boolean }
+  | { type: 'addChecklistItem'; text: string }
+  | { type: 'connectNodes'; from: string; to: string; label?: string }
+  | { type: 'addDiagramNode'; label: string }
+  | { type: 'convertLast'; to: 'checklist' | 'table' | 'quote' | 'title' | 'code' };
+
+/**
+ * Detects conversational hands-free mutations targeting existing blocks on the sheet
+ * (e.g., "add a row apple, 2, 5", "check off buy paper", "connect review to ship", "turn that into a checklist").
+ */
+export function parseVoiceMutation(raw: string): VoiceMutation | null {
+  const clean = raw.trim().replace(/[.!?]+$/, '').replace(/\s+/g, ' ').trim();
+  if (clean.length < 6) return null;
+
+  // 1. Add table row
+  const rowMatch = clean.match(/^(?:please\s+|now\s+)?add\s+(?:a\s+|another\s+|new\s+)?row\b\s*[:,-]?\s+(.+)$/i);
+  if (rowMatch) {
+    const cells = rowMatch[1].split(/\s*[,|;]\s*/).map((c) => c.trim()).filter(Boolean);
+    if (cells.length) return { type: 'addRow', cells };
+  }
+
+  // 2. Check / uncheck checklist item
+  const checkMatch = clean.match(/^(?:please\s+)?(?:check\s+off|tick\s+off|complete|mark\s+done)\s+(.+)$/i);
+  if (checkMatch && checkMatch[1].trim()) {
+    return { type: 'checkItem', target: checkMatch[1].trim(), checked: true };
+  }
+  const markDoneMatch = clean.match(/^(?:please\s+)?mark\s+(.+?)\s+(?:as\s+)?(?:done|complete|completed|checked)$/i);
+  if (markDoneMatch && markDoneMatch[1].trim()) {
+    return { type: 'checkItem', target: markDoneMatch[1].trim(), checked: true };
+  }
+  const uncheckMatch = clean.match(/^(?:please\s+)?(?:uncheck|untick|reopen)\s+(.+)$/i);
+  if (uncheckMatch && uncheckMatch[1].trim()) {
+    return { type: 'checkItem', target: uncheckMatch[1].trim(), checked: false };
+  }
+
+  // 3. Add checklist task
+  const taskMatch = clean.match(/^(?:please\s+)?add\s+(?:a\s+|new\s+)?(?:task|item|to[- ]?do)\b\s*[:,-]?\s+(.+)$/i);
+  if (taskMatch && taskMatch[1].trim()) {
+    return { type: 'addChecklistItem', text: taskMatch[1].trim() };
+  }
+
+  // 4. Connect diagram nodes
+  const connMatch = clean.match(/^(?:please\s+)?(?:connect|link)\s+(.+?)\s+(?:to|with|->|→)\s+(.+)$/i);
+  if (connMatch && connMatch[1].trim() && connMatch[2].trim()) {
+    return { type: 'connectNodes', from: connMatch[1].trim(), to: connMatch[2].trim() };
+  }
+
+  // 5. Add diagram step/node
+  const nodeMatch = clean.match(/^(?:please\s+)?add\s+(?:a\s+|new\s+)?(?:step|node|box)\b\s*[:,-]?\s+(.+)$/i);
+  if (nodeMatch && nodeMatch[1].trim()) {
+    return { type: 'addDiagramNode', label: nodeMatch[1].trim() };
+  }
+
+  // 6. Convert last block
+  const convMatch = clean.match(
+    /^(?:please\s+)?(?:turn|convert|change|make)\s+(?:that|this|the\s+last(?:\s+line|\s+block)?)\s+(?:into|to)\s+(?:a\s+|an\s+)?(checklist|to[- ]?do(?:\s+list)?|table|quote|title|heading|code(?:\s+block)?)$/i,
+  );
+  if (convMatch) {
+    const rawKind = convMatch[1].toLowerCase();
+    const to: VoiceMutation['type'] extends never ? never : 'checklist' | 'table' | 'quote' | 'title' | 'code' =
+      rawKind.startsWith('to') || rawKind === 'checklist'
+        ? 'checklist'
+        : rawKind === 'table'
+          ? 'table'
+          : rawKind === 'quote'
+            ? 'quote'
+            : rawKind === 'title' || rawKind === 'heading'
+              ? 'title'
+              : 'code';
+    return { type: 'convertLast', to };
+  }
+
+  return null;
+}
+
+export function applyVoiceMutation(
+  blocks: LetterBlock[],
+  mutation: VoiceMutation,
+): { blocks: LetterBlock[]; message: string; sound: 'feed' | 'clip' | 'return' } | null {
+  if (!blocks.length) return null;
+  const next = [...blocks];
+
+  if (mutation.type === 'addRow') {
+    const idx = findLastIndex(next, (b) => b.kind === 'table');
+    if (idx === -1) return null;
+    const tbl = next[idx];
+    const width = Math.max(tbl.columns?.length ?? 0, mutation.cells.length, 2);
+    const cols = tbl.columns?.length ? [...tbl.columns] : Array.from({ length: width }, (_, i) => `Column ${i + 1}`);
+    while (cols.length < width) cols.push(`Column ${cols.length + 1}`);
+    const paddedRow = cols.map((_, i) => mutation.cells[i] ?? '');
+    next[idx] = { ...tbl, columns: cols, rows: [...(tbl.rows ?? []), paddedRow] };
+    return { blocks: next, message: `Added row (${mutation.cells[0]})`, sound: 'feed' };
+  }
+
+  if (mutation.type === 'checkItem') {
+    const q = mutation.target.toLowerCase();
+    for (let i = next.length - 1; i >= 0; i--) {
+      const b = next[i];
+      if (b.kind !== 'checklist' || !b.items?.length) continue;
+      const itemIdx = b.items.findIndex((it) => it.text.toLowerCase().includes(q));
+      if (itemIdx !== -1) {
+        const items = b.items.map((it, k) => (k === itemIdx ? { ...it, checked: mutation.checked } : it));
+        next[i] = { ...b, items };
+        return {
+          blocks: next,
+          message: `${mutation.checked ? 'Checked off' : 'Unchecked'} “${b.items[itemIdx].text}”`,
+          sound: 'clip',
+        };
+      }
+    }
+    return null;
+  }
+
+  if (mutation.type === 'addChecklistItem') {
+    const idx = findLastIndex(next, (b) => b.kind === 'checklist');
+    if (idx === -1) return null;
+    const list = next[idx];
+    next[idx] = { ...list, items: [...(list.items ?? []), { id: uid(), text: mutation.text, checked: false }] };
+    return { blocks: next, message: `Added task “${mutation.text}”`, sound: 'clip' };
+  }
+
+  if (mutation.type === 'connectNodes') {
+    const idx = findLastIndex(next, (b) => b.kind === 'diagram');
+    if (idx === -1) return null;
+    const diag = next[idx];
+    const nodes = [...(diag.nodes ?? [])];
+    const edges = [...(diag.edges ?? [])];
+    const findOrCreate = (label: string): string => {
+      const found = nodes.find((n) => n.label.toLowerCase().includes(label.toLowerCase()));
+      if (found) return found.id;
+      const id = `n${nodes.length}`;
+      nodes.push({ id, label: label.slice(0, 32), shape: label.endsWith('?') ? 'diamond' : 'box' });
+      return id;
+    };
+    const fromId = findOrCreate(mutation.from);
+    const toId = findOrCreate(mutation.to);
+    if (fromId !== toId && !edges.some((e) => e.from === fromId && e.to === toId)) {
+      edges.push({ from: fromId, to: toId, label: mutation.label });
+    }
+    next[idx] = { ...diag, nodes, edges };
+    return { blocks: next, message: `Connected ${mutation.from} → ${mutation.to}`, sound: 'feed' };
+  }
+
+  if (mutation.type === 'addDiagramNode') {
+    const idx = findLastIndex(next, (b) => b.kind === 'diagram');
+    if (idx === -1) return null;
+    const diag = next[idx];
+    const nodes = [...(diag.nodes ?? [])];
+    const edges = [...(diag.edges ?? [])];
+    const newId = `n${nodes.length}`;
+    const prev = nodes[nodes.length - 1];
+    nodes.push({ id: newId, label: mutation.label.slice(0, 32), shape: mutation.label.endsWith('?') ? 'diamond' : 'box' });
+    if (prev) edges.push({ from: prev.id, to: newId });
+    next[idx] = { ...diag, nodes, edges };
+    return { blocks: next, message: `Added step “${mutation.label}”`, sound: 'feed' };
+  }
+
+  if (mutation.type === 'convertLast') {
+    const idx = next.length - 1;
+    const target = next[idx];
+    if (!target || target.kind === mutation.to) return null;
+    const plain = (target.text || target.items?.map((i) => i.text).join(', ') || '').trim();
+    const converted = buildBlockFromVoiceIntent({ kind: mutation.to, body: plain }, target.rawTranscript ?? plain);
+    next[idx] = { ...converted, id: target.id, accent: target.accent };
+    return { blocks: next, message: `Converted block to ${mutation.to}`, sound: mutation.to === 'table' ? 'feed' : 'return' };
+  }
+
+  return null;
+}
+
+function findLastIndex<T>(arr: T[], pred: (item: T) => boolean): number {
+  for (let i = arr.length - 1; i >= 0; i--) {
+    if (pred(arr[i])) return i;
+  }
+  return -1;
+}
