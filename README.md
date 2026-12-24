@@ -156,7 +156,7 @@ See [src-tauri/README.md](src-tauri/README.md) for Windows prerequisites and out
 ### Deploy the Web App
 
 Umbra exports as a pure static site (`output: 'export'` → `out/`):
-- **Vercel:** Import `Aryanlohri/Umbra` directly — [`vercel.json`](vercel.json) is preconfigured (`"framework": null`, `"outputDirectory": "out"`, `"cleanUrls": true`).
+- **Vercel:** Import `Aryanlohri/Umbra` directly — [`vercel.json`](vercel.json) is preconfigured (`"framework": null`, `"outputDirectory": "out"`, `"cleanUrls": true`) and rewrites `/downloads/Umbra-Setup.exe` and `/downloads/Umbra.msi` through [`api/download.js`](api/download.js) so Windows installers stream straight from your site domain.
 - **Cloudflare Pages:** Build command `npm run build` · Output directory `out`.
 
 ### Optional: Connect Groq Whisper & AI Composition
