@@ -37,12 +37,23 @@ const server = http.createServer((req, res) => {
   if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
     filePath = path.join(filePath, 'index.html');
   }
+  let statusCode = 200;
   if (!fs.existsSync(filePath)) {
-    filePath = path.join(rootDir, 'index.html');
+    const notFoundA = path.join(rootDir, '404.html');
+    const notFoundB = path.join(rootDir, '404', 'index.html');
+    if (fs.existsSync(notFoundA)) {
+      filePath = notFoundA;
+      statusCode = 404;
+    } else if (fs.existsSync(notFoundB)) {
+      filePath = notFoundB;
+      statusCode = 404;
+    } else {
+      filePath = path.join(rootDir, 'index.html');
+    }
   }
 
   const ext = path.extname(filePath).toLowerCase();
-  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+  res.writeHead(statusCode, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
   fs.createReadStream(filePath).pipe(res);
 });
 
