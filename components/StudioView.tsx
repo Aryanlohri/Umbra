@@ -650,7 +650,21 @@ export function StudioView({
                       <button
                         type="button"
                         onClick={() => onOpenLetter(note.id)}
-                        className={`letter-card ${settings.paperRuling === 'blank' ? '' : `ruling-${settings.paperRuling} ${isDark ? 'dark' : ''}`}`}
+                        onPointerMove={(e) => {
+                          if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const px = (e.clientX - rect.left) / rect.width;
+                          const py = (e.clientY - rect.top) / rect.height;
+                          e.currentTarget.style.setProperty('--px', `${(px * 100).toFixed(1)}%`);
+                          e.currentTarget.style.setProperty('--py', `${(py * 100).toFixed(1)}%`);
+                          e.currentTarget.style.setProperty('--rx', `${((0.5 - py) * 5.2).toFixed(2)}deg`);
+                          e.currentTarget.style.setProperty('--ry', `${((px - 0.5) * 5.8).toFixed(2)}deg`);
+                        }}
+                        onPointerLeave={(e) => {
+                          e.currentTarget.style.setProperty('--rx', '0deg');
+                          e.currentTarget.style.setProperty('--ry', '0deg');
+                        }}
+                        className={`letter-card tray-card-specular ${settings.paperRuling === 'blank' ? '' : `ruling-${settings.paperRuling} ${isDark ? 'dark' : ''}`}`}
                         style={{
                           width: '100%',
                           minHeight: 224,
@@ -681,10 +695,10 @@ export function StudioView({
                             marginBottom: 14,
                             paddingTop: settings.fastener === 'paperclip' || settings.fastener === 'binderClip' ? 12 : 6,
                             paddingLeft: settings.fastener === 'paperclip' ? 30 : 0,
+                            paddingRight: note.pinned ? 20 : 0,
                           }}
                         >
                           <FolioStamp date={note.updatedAt} folioNo={activeLetters.length - idx} dark={isDark} />
-                          {note.pinned && <IconPin size={12} filled className="opacity-75" />}
                         </div>
 
                         <div
@@ -758,12 +772,27 @@ export function StudioView({
                         </div>
                       </button>
 
-                      {/* Quiet pin / trash controls on card bottom-right edge */}
+                      {/* Physical folded dog-ear corner for pinned sheets */}
+                      {note.pinned && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            soundEngine.play('clip');
+                            onTogglePin(note.id);
+                          }}
+                          title="Unfold corner (unpin sheet)"
+                          aria-label="Unpin sheet"
+                          className={`dog-ear-fold ${isDark ? '' : 'light'}`}
+                        />
+                      )}
+
+                      {/* Quiet pin / trash controls on card top-right edge */}
                       <div
                         className="card-actions"
                         style={{
                           position: 'absolute',
-                          top: 8,
+                          top: note.pinned ? 30 : 8,
                           right: 8,
                           zIndex: 8,
                           display: 'inline-flex',
