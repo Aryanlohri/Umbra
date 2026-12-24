@@ -604,17 +604,19 @@ export function createWelcomeLetter(style: LetterStyle = DEFAULT_STYLE): UmbraLe
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
+    pinned: true,
+    tags: ['guide'],
     format: 'a4',
     style: { ...style, paper: 'ivory', ink: 'black', ribbon: 'seasoned', printedMargin: false },
     flower: 'none',
     stamp: 'none',
     soundOn: true,
     blocks: [
-      { id: uid(), kind: 'title', text: 'Field note — after dusk' },
+      { id: uid(), kind: 'title', text: 'Specimen Folio — after dusk' },
       {
         id: uid(),
         kind: 'text',
-        text: 'Press the eclipse dot in the upper corner to watch obsidian ink soak across the sheet. Hold Space or depress the round brass key below to speak — draft words appear in graphite pencil before striking into ink.',
+        text: 'Press Ink / Dawn (or Ctrl+Shift+D) to watch obsidian ink soak across the entire desk. Hold Space to speak — words land in live graphite pencil, then strike wet into iron-gall ink and dry into cotton grain.',
       },
       {
         id: uid(),
@@ -625,13 +627,35 @@ export function createWelcomeLetter(style: LetterStyle = DEFAULT_STYLE): UmbraLe
         id: uid(),
         kind: 'text',
         accent: 'red',
-        text: 'Ribbon note: flip the black / red ribbon lever on the desk edge to strike key lines in terracotta ink.',
+        text: 'Ribbon note: flip BLK ↔ RED on the brass platen below to strike key lines in terracotta ink.',
+      },
+      {
+        id: uid(),
+        kind: 'table',
+        text: '',
+        columns: ['Say aloud', 'What appears live'],
+        rows: [
+          ['"make a table item, owner"', 'Ruled editable grid'],
+          ['"write python code …"', 'Syntax-ready code block'],
+          ['"draw a diagram A to B"', 'Hand-drawn SVG flowchart'],
+          ['"15% of 4,200"', 'Graphite margin calculation'],
+        ],
+      },
+      {
+        id: uid(),
+        kind: 'checklist',
+        text: '',
+        items: [
+          { id: uid(), text: 'Try the Replay button in Share → Watch time-lapse', checked: false },
+          { id: uid(), text: 'Type "240 * 1.18 =" to whisper math in the margin', checked: false },
+          { id: uid(), text: 'Flip the ribbon or press Ctrl+Shift+D for ink wash', checked: true },
+        ],
       },
       {
         id: uid(),
         kind: 'code',
-        language: 'ts',
-        text: `// Spoken: "dash dash fix" → --fix, "user underscore id" → user_id\nexport const desk = { mat: 'walnut', ribbon: 'two-tone' };`,
+        language: 'python',
+        text: `# Spoken: "write code in python def greet open paren name close paren colon"\ndef greet(name):\n    return f"Fresh sheet ready, {name}."`,
       },
       {
         id: uid(),
@@ -640,7 +664,7 @@ export function createWelcomeLetter(style: LetterStyle = DEFAULT_STYLE): UmbraLe
         nodes: [
           { id: 'a', label: 'Pencil draft', shape: 'ellipse' },
           { id: 'b', label: 'Iron-gall ink', shape: 'box' },
-          { id: 'c', label: 'Archive sheet', shape: 'ellipse' },
+          { id: 'c', label: 'Replay & share', shape: 'ellipse' },
         ],
         edges: [
           { from: 'a', to: 'b' },
@@ -651,7 +675,7 @@ export function createWelcomeLetter(style: LetterStyle = DEFAULT_STYLE): UmbraLe
     marginNotes: [
       {
         id: uid(),
-        text: 'Try saying "margin note: check Friday" or press Ctrl+Shift+D.',
+        text: 'Try saying "check off Replay" or "add a row …" hands-free.',
         createdAt: now,
         color: 'red',
       },
