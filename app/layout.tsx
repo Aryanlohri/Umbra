@@ -25,10 +25,23 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://umbra-desk.vercel.app'),
   title: 'Umbra — Drafting Desk & Voice Typewriter',
-  description: 'A warm analog drafting desk and voice typewriter with an organic ink-spread dark mode, two-tone ribbon, editable blocks, and hand-drawn diagrams.',
+  description: 'A warm analog drafting desk and voice typewriter with an organic ink-spread dark mode, two-tone ribbon, editable blocks, live voice creation, and time-lapse replay.',
   manifest: '/manifest.json',
   icons: { icon: '/icon.svg' },
+  openGraph: {
+    title: 'Umbra — Drafting Desk & Voice Typewriter',
+    description: 'Speak into live graphite. Strike into wet iron-gall ink above a precision brass platen.',
+    type: 'website',
+    images: [{ url: '/og-desk.png', width: 1200, height: 630, alt: 'Umbra drafting desk with brass platen and eclipse mark' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Umbra — Drafting Desk & Voice Typewriter',
+    description: 'Speak into live graphite. Strike into wet iron-gall ink above a precision brass platen.',
+    images: ['/og-desk.png'],
+  },
 };
 
 export const viewport = {
