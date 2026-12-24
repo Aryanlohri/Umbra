@@ -23,11 +23,11 @@ interface ReleaseInfo {
 }
 
 const DEFAULT_RELEASE: ReleaseInfo = {
-  tag: 'v0.1.1',
+  tag: 'v0.1.2',
   exeUrl: REPO_RELEASES_URL,
   msiUrl: REPO_RELEASES_URL,
-  exeSizeLabel: '2.7 MB',
-  msiSizeLabel: '3.7 MB',
+  exeSizeLabel: '3.5 MB',
+  msiSizeLabel: '4.6 MB',
   hasLiveAssets: false,
 };
 
@@ -330,8 +330,8 @@ export function DownloadLanding() {
               msiUrl: data.msiUrl || REPO_RELEASES_URL,
               exeName: data.exeName || undefined,
               msiName: data.msiName || undefined,
-              exeSizeLabel: formatMB(data.exeSize, '2.7 MB'),
-              msiSizeLabel: formatMB(data.msiSize, '3.7 MB'),
+              exeSizeLabel: formatMB(data.exeSize, '3.5 MB'),
+              msiSizeLabel: formatMB(data.msiSize, '4.6 MB'),
               hasLiveAssets: true,
             });
             return;
@@ -358,8 +358,8 @@ export function DownloadLanding() {
           msiUrl: msi?.browser_download_url || REPO_RELEASES_URL,
           exeName: exe?.name,
           msiName: msi?.name,
-          exeSizeLabel: formatMB(exe?.size, '2.7 MB'),
-          msiSizeLabel: formatMB(msi?.size, '3.7 MB'),
+          exeSizeLabel: formatMB(exe?.size, '3.5 MB'),
+          msiSizeLabel: formatMB(msi?.size, '4.6 MB'),
           hasLiveAssets: true,
         });
       } catch {
@@ -427,7 +427,7 @@ export function DownloadLanding() {
   const pillars = [
     {
       no: '01',
-      title: '2.7 MB Native',
+      title: '3.5 MB Native',
       body: 'Compiled with Tauri v2 and Windows WebView2. No bundled Chromium runtime, no heavy installer, instant cold launch.',
       tilt: -1.1,
     },
@@ -445,8 +445,33 @@ export function DownloadLanding() {
     },
   ];
 
+  const whatsNew = [
+    {
+      no: '01',
+      title: 'Wet Ink & Specimen Folio',
+      body: 'Every struck glyph lands wet and settles into matte cotton fiber. Fresh desks open with a pinned Specimen Folio and folded dog-ear corner.',
+      tilt: -0.9,
+    },
+    {
+      no: '02',
+      title: '9:16 Time-Lapse Replay',
+      body: 'Replay any sheet typing itself back to life above the live brass platen with spinning spools and golden bells — then export straight to .webm video.',
+      tilt: 0.6,
+    },
+    {
+      no: '03',
+      title: 'Voice Architect & Margin Calc',
+      body: 'Speak live tables, Python snippets, checklists, and SVG diagrams — mutate them hands-free ("add a row…", "check off…") or type "240 * 1.18 =".',
+      tilt: -0.5,
+    },
+  ];
+
   const rows: [string, string, string][] = [
-    ['Installer footprint', 'Instant in browser (58 kB route)', `${release.exeSizeLabel} NSIS · ${release.msiSizeLabel} MSI`],
+    ['Installer footprint', 'Instant in browser (68.5 kB route)', `${release.exeSizeLabel} NSIS · ${release.msiSizeLabel} MSI`],
+    ['Direct downloads', 'Always up to date on load', 'Same-origin /downloads/*.exe & .msi'],
+    ['Time-lapse replay', '9:16 .webm video reel export', '9:16 .webm video reel export'],
+    ['Voice & margin math', 'Live blocks, mutations & = calc', 'Live blocks, mutations & = calc'],
+    ['Craft & Folio 404', 'Wet ink, dog-ear pins & OG cards', 'Built-in offline desktop bundle'],
     ['System tray menu', '—', 'Show, New sheet, Ink / Dawn'],
     ['Global shortcut', 'Inside browser tab only', 'Ctrl + Shift + Space anywhere'],
     ['Storage & privacy', 'IndexedDB / localStorage', 'Local WebView2 storage (no server)'],
@@ -665,7 +690,7 @@ export function DownloadLanding() {
 
             {!release.hasLiveAssets && (
               <p className="font-ui" style={{ marginTop: 14, fontSize: 11, color: textFaint }}>
-                Links open GitHub Releases. Push tag <code style={{ color: accentBrass }}>v0.1.1</code> to auto-publish direct installer assets.
+                Links open GitHub Releases. Push tag <code style={{ color: accentBrass }}>v0.1.2</code> to auto-publish direct installer assets.
               </p>
             )}
           </section>
@@ -710,6 +735,52 @@ export function DownloadLanding() {
                     {p.title}
                   </h2>
                   <p className="font-type" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6, color: textMuted }}>
+                    {p.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </RevealBlock>
+
+          {/* Inside v0.1.2 Highlights */}
+          <RevealBlock style={{ marginBottom: 64 }}>
+            <div style={{ textAlign: 'center', marginBottom: 22 }}>
+              <div className="font-ui" style={{ fontSize: 10, letterSpacing: '0.22em', textTransform: 'uppercase', color: accentBrass, marginBottom: 6 }}>
+                New in {release.tag}
+              </div>
+              <h2 className="font-brand" style={{ margin: 0, fontSize: 'clamp(28px, 4vw, 36px)', fontWeight: 400, fontStyle: 'italic', color: textMain }}>
+                Crafted for pure presence.
+              </h2>
+            </div>
+            <div
+              className="studio-grid"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: 24,
+              }}
+            >
+              {whatsNew.map((p, idx) => (
+                <div
+                  key={p.no}
+                  className="dl-pillar card-wrap"
+                  style={{
+                    borderRadius: 5,
+                    padding: '24px 22px',
+                    background: cardBg,
+                    border: `1px solid ${cardBorder}`,
+                    boxShadow: cardShadow,
+                    transform: `rotate(${p.tilt}deg)`,
+                    transitionDelay: `${idx * 45}ms`,
+                  }}
+                >
+                  <div className="font-ui" style={{ fontSize: 10, letterSpacing: '0.2em', color: accentBrass, marginBottom: 10 }}>
+                    {p.no}
+                  </div>
+                  <h3 className="font-brand" style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 400, color: textMain }}>
+                    {p.title}
+                  </h3>
+                  <p className="font-type" style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: textMuted }}>
                     {p.body}
                   </p>
                 </div>
