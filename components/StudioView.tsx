@@ -407,7 +407,7 @@ export function StudioView({
           <a
             href="/download/"
             className="font-ui tactile hide-mobile"
-            title="Download native Windows desktop app (2.7 MB)"
+            title="Download native Windows desktop app (3.5 MB)"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -1236,7 +1236,7 @@ export function StudioView({
                             textDecoration: 'none',
                           }}
                         >
-                          Download Umbra for Windows (2.7 MB) ↓
+                          Download Umbra for Windows (3.5 MB) ↓
                         </a>
                       )}
                     </div>
@@ -1299,9 +1299,9 @@ export function StudioView({
             <a
               href="/download/"
               className="tray-dl-link"
-              title="Download native Windows desktop app (2.7 MB)"
+              title="Download native Windows desktop app (3.5 MB)"
             >
-              Umbra for Windows (2.7 MB) ↓
+              Umbra for Windows (3.5 MB) ↓
             </a>
           )}
         </footer>
