@@ -1391,6 +1391,120 @@ select:focus-visible {
   }
 }
 
+/* Wet iron-gall ink drying settle */
+@keyframes wet-ink-dry {
+  0% {
+    filter: drop-shadow(0 0 1.4px rgba(181, 147, 82, 0.35)) contrast(1.22);
+    opacity: 1;
+    translate: 0 -0.6px;
+  }
+  38% {
+    filter: drop-shadow(0 0 0.6px rgba(181, 147, 82, 0.16)) contrast(1.08);
+    opacity: 0.96;
+    translate: 0 0;
+  }
+  100% {
+    filter: none;
+    translate: 0 0;
+  }
+}
+
+.wet-ink-char {
+  display: inline-block;
+  animation: wet-ink-dry 0.85s var(--ease-silk) backwards;
+}
+
+/* Specular brass parallax tilt & folded dog-ear corner on Tray cards */
+.tray-card-specular {
+  --px: 50%;
+  --py: 20%;
+  --rx: 0deg;
+  --ry: 0deg;
+  overflow: hidden;
+  transition:
+    transform 0.28s var(--ease-silk),
+    box-shadow 0.28s var(--ease-silk),
+    border-color 0.22s ease;
+}
+
+.tray-card-specular::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    260px circle at var(--px) var(--py),
+    rgba(212, 180, 115, 0.16) 0%,
+    rgba(212, 180, 115, 0.04) 40%,
+    transparent 72%
+  );
+  transition: opacity 0.28s ease;
+}
+
+.tray-card-specular:hover::after {
+  opacity: 1;
+}
+
+.letter-card.tray-card-specular:hover {
+  transform: perspective(780px) translateY(-7px) rotateX(var(--rx)) rotateY(var(--ry)) !important;
+}
+
+.dog-ear-fold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 28px;
+  height: 28px;
+  z-index: 6;
+  border: none;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  border-top-right-radius: 3px;
+}
+
+.dog-ear-fold::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 28px 28px 0;
+  border-color: transparent rgba(32, 26, 22, 0.85) transparent transparent;
+}
+
+.dog-ear-fold.light::before {
+  border-color: transparent #201a16 transparent transparent;
+}
+
+.dog-ear-fold::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 28px 0 0 28px;
+  border-color: transparent transparent transparent #d4b473;
+  box-shadow: -3px 3px 6px rgba(0, 0, 0, 0.28);
+  transition: transform 0.22s var(--ease-spring);
+  transform-origin: bottom left;
+}
+
+.dog-ear-fold.light::after {
+  border-color: transparent transparent transparent #e3d5bc;
+  box-shadow: -2px 2px 5px rgba(35, 32, 28, 0.22);
+}
+
+.dog-ear-fold:hover::after {
+  transform: scale(1.12);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
