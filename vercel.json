@@ -2,5 +2,9 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "out",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/downloads/Umbra-Setup.exe", "destination": "/api/download?file=exe" },
+    { "source": "/downloads/Umbra.msi", "destination": "/api/download?file=msi" }
+  ]
 }
