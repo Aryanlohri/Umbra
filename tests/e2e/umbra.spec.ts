@@ -154,4 +154,27 @@ test.describe('Umbra web product E2E', () => {
     expect(overflowX).toBe(false);
     expect(errors).toEqual([]);
   });
+
+  test('renders custom Umbra 404 page with eclipse ink wash, stamp, and return link', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('/missing-folio/');
+    await expect(page.getByRole('heading', { name: '404 — Sheet Not Found' })).toBeVisible();
+    await expect(page.getByText(/A misplaced folio in the shadows/i)).toBeVisible();
+    await expect(page.getByText('/missing-folio/')).toBeVisible();
+
+    // Stamp cycles on click
+    await page.getByRole('button', { name: 'UNFILED' }).click();
+    await expect(page.getByRole('button', { name: 'MISPLACED' })).toBeVisible();
+
+    // Clicking the Ink/Dawn button washes the page smoothly
+    await page.getByRole('button', { name: /Switch to light paper mode/i }).click();
+    await expect(page.getByRole('button', { name: /Switch to ink dark mode/i })).toBeVisible({ timeout: 4000 });
+
+    const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflowX).toBe(false);
+    await expect(page.getByRole('link', { name: /Return to desk/i })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });
