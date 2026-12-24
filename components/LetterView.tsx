@@ -31,7 +31,15 @@ import { canUseLLM, composeTranscript, rewriteBlockWithVoice } from '@/lib/compo
 import { detectVocabularyCorrection, parseMachineVoiceCommand } from '@/lib/commands';
 import { looksLikeMarkdown, parseMarkdownToBlocks } from '@/lib/markdown';
 import { parseSlashBlock } from '@/lib/transcript';
-import { buildBlockFromVoiceIntent, detectLiveVoiceIntent, parseSpokenStructuredBlock } from '@/lib/voiceIntent';
+import {
+  VoiceMutation,
+  applyVoiceMutation,
+  buildBlockFromVoiceIntent,
+  detectLiveVoiceIntent,
+  parseSpokenStructuredBlock,
+  parseVoiceMutation,
+} from '@/lib/voiceIntent';
+import { detectInlineMarginCalc, evaluateMarginMath } from '@/lib/marginCalc';
 import { copyLetterPNG, copyText, downloadMarkdown, exportLetterPNG, printLetter } from '@/lib/export';
 import { buildShareUrl } from '@/lib/share';
 import {
@@ -46,6 +54,7 @@ import {
 import { PlatenMechanism } from './PlatenMechanism';
 import { SlashMenu } from './SlashMenu';
 import { HistoryDrawer } from './HistoryDrawer';
+import { ReplayModal } from './ReplayModal';
 import { LetterBlockView } from './blocks/LetterBlockView';
 import { DiagramBlock } from './blocks/DiagramBlock';
 import {
@@ -101,6 +110,7 @@ export function LetterView({
   const [openMenu, setOpenMenu] = useState<PopoverMenu>(null);
   const [showSlash, setShowSlash] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showReplay, setShowReplay] = useState(false);
   const [showMarginPanel, setShowMarginPanel] = useState(false);
   const [showTextDock, setShowTextDock] = useState(false);
   const [addingTag, setAddingTag] = useState(false);
@@ -461,6 +471,30 @@ export function LetterView({
         return;
       }
 
+      // Hands-free spoken mutations on existing table/checklist/diagram blocks
+      const mutation: VoiceMutation | null = parseVoiceMutation(clean);
+      if (mutation) {
+        const applied = applyVoiceMutation(letterRef.current.blocks, mutation);
+        if (applied) {
+          saveSnapshot(`Before voice edit: ${clean}`, letterRef.current.blocks);
+          onUpdateLetter((prev) => ({ ...prev, blocks: applied.blocks }), true);
+          triggerFeedBump();
+          triggerFocusPulse();
+          setStrikeTick((t) => t + 1);
+          soundEngine.play(applied.sound);
+          showFlash(applied.message);
+          return;
+        }
+      }
+
+      // Spoken arithmetic helper ("calculate 15% of 4,200" / "what is 240 times 1.18")
+      const spokenCalc = evaluateMarginMath(clean, true);
+      if (spokenCalc) {
+        appendBlocks([{ id: uid(), kind: 'text', text: `${spokenCalc.expression} = ${spokenCalc.formatted}`, rawTranscript: clean }], true);
+        showFlash(`Calculated = ${spokenCalc.formatted}`);
+        return;
+      }
+
       const ribbonAccent: 'red' | undefined = settingsRef.current.ribbonInkMode === 'red' ? 'red' : undefined;
       const spokenStructured = parseSpokenStructuredBlock(clean);
       if (spokenStructured) {
@@ -571,6 +605,13 @@ export function LetterView({
     const block = buildBlockFromVoiceIntent(intent, speech.interim);
     return { intent, block: { ...block, id: 'live-voice-preview' } };
   }, [speech.interim]);
+  const liveCalc = useMemo(() => {
+    const last = letter.blocks[letter.blocks.length - 1];
+    if (!last || last.kind !== 'text') return null;
+    const hit = detectInlineMarginCalc(last.text);
+    return hit ? { blockId: last.id, ...hit } : null;
+  }, [letter.blocks]);
+
   const listeningOrBusy = speech.listening || speech.transcribing || composingAI;
   const chromeDimmed =
     (focusWriting || speech.listening) &&
@@ -578,6 +619,7 @@ export function LetterView({
     !showSlash &&
     !showTextDock &&
     !showHistory &&
+    !showReplay &&
     !showMarginPanel &&
     !voiceEditTarget &&
     !voiceEditDiff;
@@ -1075,6 +1117,7 @@ export function LetterView({
               }}
             >
               {[
+                { label: 'Watch time-lapse replay (9:16 video)…', run: () => { setOpenMenu(null); setShowReplay(true); } },
                 { label: 'Copy share link (#s=…)', run: () => void handleCopyShareLink() },
                 { label: 'Copy plain text', run: async () => { const ok = await copyText(letterPlainText(letter)); showFlash(ok ? 'Copied text' : 'Copy blocked'); setOpenMenu(null); } },
                 { label: 'Copy Markdown', run: async () => { const ok = await copyText(letterToMarkdown(letter)); showFlash(ok ? 'Copied Markdown' : 'Copy blocked'); setOpenMenu(null); } },
@@ -1802,6 +1845,59 @@ export function LetterView({
           }}
           onClose={() => setShowHistory(false)}
         />
+      )}
+
+      {/* Time-Lapse Replay & 9:16 Video Reel Modal */}
+      {showReplay && (
+        <ReplayModal
+          letter={letter}
+          folioNo={folioNo}
+          darkMode={isDark}
+          onClose={() => setShowReplay(false)}
+        />
+      )}
+
+      {/* Whispered Graphite Margin Calculator chip */}
+      {liveCalc && (
+        <button
+          type="button"
+          className="no-print menu-pop font-ui tactile"
+          onClick={() => {
+            soundEngine.wake();
+            soundEngine.play('key');
+            setStrikeTick((t) => t + 1);
+            onUpdateLetter((prev) => ({
+              ...prev,
+              blocks: prev.blocks.map((b) =>
+                b.id === liveCalc.blockId
+                  ? { ...b, text: `${b.text.replace(/\s*$/, '')} ${liveCalc.formatted}` }
+                  : b,
+              ),
+            }), true);
+            showFlash(`Inked = ${liveCalc.formatted}`);
+          }}
+          title="Click to strike this calculation into permanent ink"
+          style={{
+            position: 'fixed',
+            right: 'clamp(14px, 3vw, 28px)',
+            bottom: showTextDock ? 174 : 134,
+            zIndex: 28,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '7px 14px',
+            borderRadius: 999,
+            border: `1px dashed ${isDark ? 'rgba(212,180,115,0.52)' : 'rgba(138,107,50,0.48)'}`,
+            background: isDark ? 'rgba(22,20,25,0.92)' : 'rgba(244,238,226,0.94)',
+            color: isDark ? '#f0d598' : '#23201c',
+            fontSize: 12,
+            boxShadow: '0 10px 26px rgba(0,0,0,0.36)',
+          }}
+        >
+          <span style={{ opacity: 0.65, fontStyle: 'italic' }}>=</span>
+          <strong style={{ fontWeight: 600 }}>{liveCalc.formatted}</strong>
+          <span style={{ fontSize: 10, opacity: 0.62, letterSpacing: '0.06em' }}>strike ink</span>
+        </button>
       )}
 
       {(flash || speech.error) && (
