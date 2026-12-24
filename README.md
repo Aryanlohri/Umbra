@@ -15,7 +15,7 @@
 <p>
   <a href="https://github.com/Aryanlohri/Umbra/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/Aryanlohri/Umbra/check.yml?branch=main&style=flat-square&label=CI&color=b59352&labelColor=201a16" alt="CI status" /></a>
   <a href="https://github.com/Aryanlohri/Umbra/releases/latest"><img src="https://img.shields.io/github/v/release/Aryanlohri/Umbra?style=flat-square&label=release&color=b84a32&labelColor=201a16" alt="Latest release" /></a>
-  <img src="https://img.shields.io/badge/Windows-2.7%20MB%20Tauri%20v2-d4b473?style=flat-square&labelColor=201a16" alt="Windows 2.7 MB Tauri v2" />
+  <img src="https://img.shields.io/badge/Windows-3.5%20MB%20Tauri%20v2-d4b473?style=flat-square&labelColor=201a16" alt="Windows 3.5 MB Tauri v2" />
   <img src="https://img.shields.io/badge/Next.js-15.5%20static-ede4d3?style=flat-square&labelColor=201a16" alt="Next.js 15.5 static export" />
   <img src="https://img.shields.io/badge/runtime%20deps-0%20extra-8a6b32?style=flat-square&labelColor=201a16" alt="Zero extra runtime dependencies" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-b59352?style=flat-square&labelColor=201a16" alt="MIT License" /></a>
@@ -109,15 +109,18 @@ flowchart LR
 
 | Capability | Web App (`out/`) | Windows App (Tauri v2) |
 | :--- | :--- | :--- |
-| **Footprint** | `57.6 kB` route *(static prerendered)* | **`2.70 MiB`** NSIS `.exe` · **`3.72 MiB`** `.msi` |
-| **Download page** | `/` *(instant drafting desk)* | `/download/` *(live platen demo & Dawn/Ink toggle)* |
+| **Footprint** | `68.5 kB` route *(static prerendered)* | **`3.45 MiB`** NSIS `.exe` · **`4.56 MiB`** `.msi` |
+| **Download page** | `/` *(instant desk + Specimen Folio)* | `/download/` *(live platen demo & same-origin downloads)* |
+| **Time-lapse replay** | 9:16 `.webm` video reel export | 9:16 `.webm` video reel export |
+| **Voice & margin math** | Live blocks, mutations & `=` calc | Live blocks, mutations & `=` calc |
+| **Custom 404 & OG** | Folio 404 + monograph social cards | Built-in native desktop bundle |
 | **System tray menu** | — | Show, New sheet, Ink / Dawn, Quit |
 | **Global shortcut** | Inside tab | **`Ctrl + Shift + Space`** from anywhere |
 | **Storage & privacy** | IndexedDB / `localStorage` | Local WebView2 storage *(no Umbra server)* |
 | **Voice & AI engines** | Browser, Deepgram, Groq, Whisper, Ollama | Browser, Deepgram, Groq, Whisper, Ollama |
-| **Offline support** | PWA shell service worker | Built-in native desktop bundle |
+| **Offline support** | PWA shell service worker (`v3`) | Built-in native desktop bundle |
 
-> **Latest installers:** Grab them from [GitHub Releases](https://github.com/Aryanlohri/Umbra/releases/latest) or the `/download/` landing page. Because builds are open-source and currently unsigned, Windows SmartScreen may prompt *"Windows protected your PC"* on first run — click **More info → Run anyway**, or build from source yourself.
+> **Latest installers:** Download directly from `/downloads/Umbra-Setup.exe` & `/downloads/Umbra.msi` on the deployed site (streamed via [`api/download.js`](api/download.js)), or grab them from [GitHub Releases](https://github.com/Aryanlohri/Umbra/releases/latest) / `/download/`. Because builds are open-source and currently unsigned, Windows SmartScreen may prompt *"Windows protected your PC"* on first run — click **More info → Run anyway**, or build from source yourself.
 
 ---
 
@@ -151,7 +154,7 @@ npm run desktop:dev    # Live Tauri v2 desktop window
 npm run desktop:build  # Release .exe, .msi & NSIS setup installers
 ```
 
-See [src-tauri/README.md](src-tauri/README.md) for Windows prerequisites and outputs. Pushing a version tag (`git tag v0.1.0 && git push origin v0.1.0`) triggers [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml) to build and publish both installers automatically.
+See [src-tauri/README.md](src-tauri/README.md) for Windows prerequisites and outputs. Pushing a version tag (`git tag v0.1.2 && git push origin v0.1.2`) triggers [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml) to build and publish both installers automatically.
 
 ### Deploy the Web App
 
@@ -183,7 +186,11 @@ Umbra exports as a pure static site (`output: 'export'` → `out/`):
 | `Ctrl` + `Shift` + `Space` *(Windows app)* | Bring Umbra to front & roll in a fresh sheet |
 | `?` / `Esc` | Toggle Desk reference / close active overlay (or return to Tray) |
 
-**Hands-free voice commands:** Say `"make a table …"` (columns/rows or `"3 by 2"`), `"write python code …"`, `"make a checklist …"`, `"draw a diagram A to B"`, `"add a quote …"` for **live on-paper block previews** as you speak (works zero-key, and upgrades in-place when AI is connected) — plus `"red ribbon"` · `"black ribbon"` · `"drop ink"` · `"clear eclipse"` · `"margin note: …"` · `"new heading …"` · `"undo that"` · `"redo"` · `"fresh sheet"`.
+**Hands-free voice commands & mutations:**
+- **Create live on paper** *(zero-key previews as you speak, upgraded in-place if AI is connected)*: `"make a table …"` (columns/rows or `"3 by 2"`) · `"write python code …"` · `"make a checklist …"` · `"draw a diagram A to B"` · `"add a quote …"` · `"make a title …"`
+- **Edit existing blocks hands-free:** `"add a row …"` · `"check off …"` / `"uncheck …"` · `"add task …"` · `"connect A to B"` · `"add step …"` · `"turn that into a checklist / table / quote"`
+- **Graphite Margin Calculator:** Say `"calculate 15% of 4,200"` / `"what is 240 times 1.18"` — or type any trailing `=` (`240 * 1.18 =`) and click the whispered graphite chip to strike it into ink.
+- **Desk control:** `"red ribbon"` · `"black ribbon"` · `"drop ink"` · `"clear eclipse"` · `"margin note: …"` · `"new heading …"` · `"undo that"` · `"redo"` · `"fresh sheet"`
 
 ---
 
@@ -196,10 +203,17 @@ Zero extra runtime dependencies beyond `next`, `react`, and `react-dom`.
 
 ```text
 app/
-  layout.tsx                    # Self-hosted Fraunces, Courier Prime & IBM Plex Mono fonts
-  globals.css                   # Desk mats, rulings, keycap bevels, motion, mobile & print CSS
+  layout.tsx                    # Self-hosted Fraunces, Courier Prime & IBM Plex Mono + OG metadata
+  globals.css                   # Desk mats, rulings, wet-ink drying, dog-ear pins, 404 & print CSS
   page.tsx                      # Entry point mounting UmbraApp
+  not-found.tsx                 # Custom Folio 404 route (exports out/404.html)
   download/page.tsx             # Static Windows download landing route (/download/)
+api/
+  download.js                   # Streaming same-origin Vercel release proxy (rate-limit-free)
+public/
+  og-desk.png                   # 1200×630 Open Graph monograph preview for /
+  og-download.png               # 1200×630 Open Graph monograph preview for /download/
+  sw.js                         # Network-first HTML PWA service worker (v3)
 components/
   UmbraApp.tsx                  # App shell, IndexedDB hydration, Undo/Redo, splash & desktop events
   StudioView.tsx                # Stacked Card Tray, tags, keyboard nav & folio Desk settings
@@ -241,7 +255,7 @@ scripts/
 src-tauri/                      # Tauri v2 Windows desktop app (tray icon, hotkey, icons)
 tests/
   core.test.ts                  # Native node:test unit suite (15 tests across 9 suites)
-  e2e/umbra.spec.ts             # Playwright E2E tests (Desktop Chrome + Pixel 7 mobile)
+  e2e/umbra.spec.ts             # Playwright E2E suite (12 tests: Desktop Chrome + Pixel 7 mobile)
 .github/workflows/
   check.yml                     # CI: typecheck, unit tests, static build & Playwright E2E
   release-windows.yml           # Tag-triggered Tauri v2 Windows installer release
@@ -264,7 +278,7 @@ tests/
 ## Roadmap
 
 - [x] **Web product** — static export, ink-spread dark mode, tactile micro-interactions, `Ctrl+K` palette, tags, keyboard nav, mobile layout, offline PWA, `#s=…` share links, unit tests, Playwright E2E, and CI
-- [x] **Windows desktop app & distribution** — Tauri v2 build (`2.70 MiB` NSIS / `3.72 MiB` MSI), `/download/` showcase page, subtle Tray footer link, and automated GitHub Release workflow
+- [x] **Windows desktop app & distribution** — Tauri v2 build (`3.45 MiB` NSIS / `4.56 MiB` MSI), `/download/` showcase page, same-origin Vercel download proxy, subtle Tray footer link, and automated GitHub Release workflow
 - [ ] **Windows native polish** — OS Credential Manager (`keyring`) for API keys, Win32 auto-paste into the active cursor, and an always-on-top native 3×5 quick card
 - [ ] **Showcase media** — embed a short ink-spread + platen typing demo GIF
 
